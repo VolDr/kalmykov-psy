@@ -38,10 +38,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Node 22
+      - name: Project Node version
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version-file: .nvmrc
           cache: npm
       - name: Dependencies
         run: npm ci
@@ -56,7 +56,7 @@ jobs:
           PUBLIC_SITE_URL: https://kalmykov-psy.ru
           MAILOPOST_API_TOKEN: ci-placeholder
           TELEGRAM_WEBHOOK_SECRET: ci-placeholder
-          TELEGRAM_CLIENT_BOT_TOKEN: ci-placeholder
+          TELEGRAM_CLIENT_BOT_TOKEN: 123456789:ci-placeholder-token-not-real
       - name: Assert no errors in SEO paths
         run: node scripts/check-questionnaire-types.mjs
       - name: Production build
@@ -66,4 +66,4 @@ jobs:
           PUBLIC_SITE_URL: https://kalmykov-psy.ru
           MAILOPOST_API_TOKEN: ci-placeholder
           TELEGRAM_WEBHOOK_SECRET: ci-placeholder
-          TELEGRAM_CLIENT_BOT_TOKEN: ci-placeholder
+          TELEGRAM_CLIENT_BOT_TOKEN: 123456789:ci-placeholder-token-not-real
