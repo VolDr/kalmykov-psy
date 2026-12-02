@@ -1,4 +1,4 @@
-// Published Russian adaptations. Item numbers refer to the linked authorized source forms.
+// Published Russian adaptations. Item numbers refer to the source forms supplied by the site owner.
 export const stressScales = {
 	"pss10": {
 		"title": "Шкала воспринимаемого стресса (PSS-10)",
@@ -33,7 +33,7 @@ export const stressScales = {
 		],
 		"source": "https://psyjournals.ru/journals/cpse/archive/2023_n1/Zolotareva",
 		"citation": "Золотарева А. А. (2023). Психометрические свойства русскоязычной версии Шкалы воспринимаемого стресса (версии PSS-4, 10, 14).",
-		"location": "Приложение к статье; используйте номера пунктов из PSS-14, указанные в форме ниже.",
+		"location": "Приложение к статье, с. 41–42.",
 		"recommendation": "Чем выше балл, тем больше воспринимаемый стресс за прошедший месяц. Результат отражает субъективную оценку нагрузки, а не объективную тяжесть событий.",
 		"note": "Диапазон 0–40. Универсальных клинических порогов нет."
 	},
@@ -63,7 +63,7 @@ export const stressScales = {
 			"Согласен",
 			"Полностью согласен"
 		],
-		"source": "https://npsyj.ru/upload/iblock/986/sx8k0kt90zxhw2peoopd89n3737giyap/05_Markova_1_2022_65_75.pdf#page=11",
+		"source": "https://doi.org/10.11621/npj.2022.0106",
 		"citation": "Маркова В. И., Александрова Л. А., Золотарева А. А. (2022). Русскоязычная версия краткой шкалы резилентности. DOI: 10.11621/npj.2022.0106.",
 		"location": "Приложение на с. 75 статьи, все шесть пунктов.",
 		"recommendation": "Более высокий балл отражает более выраженную воспринимаемую способность восстанавливаться после трудностей. Самооценка не позволяет предсказать поведение в конкретном кризисе.",

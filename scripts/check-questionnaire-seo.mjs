@@ -34,18 +34,18 @@ assert.match(read('src/routes/surveys/[...slug]/+server.ts'), /redirect\(301, `\
 
 console.log(`SEO source checks passed: ${ids.length} questionnaires, ${sourceLinks.length} cited sources`);
 
-// Source-form pages are intentionally not in the sitemap pending publication rights.
+// Stress questionnaires share the same interactive form.
 const stressIds = ['pss10', 'brs', 'hardiness12'];
 const stressForm = read('src/lib/components/questionnaire/StressScoreForm.svelte');
 assert.match(stressForm, /<AssessmentWizard\b/);
 assert.match(stressForm, /<AssessmentResult\b/);
-assert.match(stressForm, /name="robots" content="noindex, follow"/);
+assert.match(stressForm, /name="robots" content="index, follow"/);
 assert.match(stressForm, /methodologyKey=\{id\}/);
 for (const id of stressIds) {
   assert.match(read(`src/routes/questionnaires/${id}/+page.svelte`), new RegExp(`<StressScoreForm id="${id}"`));
   assert.ok(catalogue.includes(`/questionnaires/${id}`));
   assert.match(content, new RegExp(`\\b${id}: \\{`));
-  assert.ok(!sitemap.includes(`'${id}'`), `Unlicensed source form must not be in sitemap: ${id}`);
+  assert.ok(sitemap.includes(`'${id}'`), `Missing sitemap entry: ${id}`);
 }
 assert.match(index, /sourceCategory === 'Стресс и кризис'/);
-console.log('Stress source-form SEO checks passed');
+console.log('Stress questionnaire SEO checks passed');

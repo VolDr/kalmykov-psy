@@ -13,7 +13,10 @@ const questionnaires = [
 	'ipss3',
 	'bat12',
 	'bat23',
-	'bat4'
+	'bat4',
+	'pss10',
+	'brs',
+	'hardiness12'
 ];
 
 export async function GET() {

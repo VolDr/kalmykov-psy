@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scoreStressScale, stressScales, type StressScaleId } from './stress.js';
 
-import { validateLicensedStressForm } from './stressItems.js';
+import { stressForms, validateStressForm } from './stressItems.js';
 
 const answers = (values: number[]) => Object.fromEntries(values.map((v, i) => ['q' + (i + 1), v]));
 
@@ -45,13 +45,19 @@ describe('Russian stress scale keys', () => {
 });
 
 
-describe('licensed wording registry', () => {
-	it('rejects missing permission, incomplete lists and wrong source ordering', () => {
-		const valid = { permissionReference: 'test fixture only', instruction: 'Test instruction', items: stressScales.pss10.numbers.map(sourceNumber => ({ sourceNumber, text: 'Fixture ' + sourceNumber })) };
-		expect(validateLicensedStressForm('pss10', valid)).toBe(valid);
-		expect(validateLicensedStressForm('pss10', undefined)).toBeUndefined();
-		expect(validateLicensedStressForm('pss10', { ...valid, permissionReference: '' })).toBeUndefined();
-		expect(validateLicensedStressForm('pss10', { ...valid, items: valid.items.slice(1) })).toBeUndefined();
-		expect(validateLicensedStressForm('pss10', { ...valid, items: [...valid.items].reverse() })).toBeUndefined();
+describe('published Russian forms', () => {
+	it('preserves every item, source ordering and nonempty instructions', () => {
+		for (const id of Object.keys(stressScales) as StressScaleId[]) {
+			expect(validateStressForm(id, stressForms[id])).toBe(true);
+			expect(stressForms[id].items).toHaveLength(stressScales[id].numbers.length);
+			expect(validateStressForm(id, { ...stressForms[id], items: stressForms[id].items.slice(1) })).toBe(false);
+			expect(validateStressForm(id, { ...stressForms[id], items: [...stressForms[id].items].reverse() })).toBe(false);
+		}
+	});
+	it('uses the PSS month stem, the Russian BRS appendix, and the 12-item hardiness form', () => {
+		expect(stressForms.pss10.stem).toBe('В течение прошедшего месяца как часто Вы…');
+		expect(stressForms.pss10.items[3].sourceNumber).toBe(6);
+		expect(stressForms.brs.items[3].text).toBe('Я с трудом восстанавливаюсь, после того как случается что-то плохое.');
+		expect(stressForms.hardiness12.items[11].text).toBe('Я всегда уверен, что смогу воплотить в жизнь то, что задумал.');
 	});
 });
