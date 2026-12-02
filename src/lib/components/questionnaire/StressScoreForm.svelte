@@ -13,6 +13,21 @@
 	let { id }: { id: StressScaleId } = $props();
 	const scale = $derived(stressScales[id]);
 	const form = $derived(stressForms[id]);
+	const seo = {
+	'pss10': {
+		'title': 'Тест на уровень стресса онлайн — PSS-10 Золотаревой',
+		'description': 'Пройдите бесплатно шкалу воспринимаемого стресса PSS-10 на русском языке: 10 вопросов за последний месяц, подсчёт баллов и объяснение результата.'
+	},
+	'brs': {
+		'title': 'Тест на резилентность и стрессоустойчивость онлайн — BRS',
+		'description': 'Бесплатный тест BRS на русском языке: 6 утверждений о восстановлении после стресса и жизненных трудностей. Подсчёт баллов и научное объяснение результата.'
+	},
+	'hardiness12': {
+		'title': 'Тест жизнестойкости онлайн — 12 вопросов Осина',
+		'description': 'Пройдите бесплатный скрининговый тест жизнестойкости Осина: 12 вопросов, общий балл и три шкалы — вовлечённость, контроль и принятие риска.'
+	}
+};
+	const metadata = $derived(seo[id]);
 	const options = $derived(scale.labels.map((label, i) => ({ label, value: scale.min + i })));
 	const storageKey = $derived('questionnaire-' + id + '-published-russian-v1');
 	let answers = $state<Record<string, number>>({});
@@ -55,8 +70,14 @@
 </script>
 
 <svelte:head>
-	<title>{scale.title} — опросник онлайн</title>
-	<meta name="description" content={scale.description} />
+	<title>{metadata.title}</title>
+	<meta name="description" content={metadata.description} />
+	<meta property="og:type" content="website" />
+	<meta property="og:title" content={metadata.title} />
+	<meta property="og:description" content={metadata.description} />
+	<meta name="twitter:card" content="summary" />
+	<meta name="twitter:title" content={metadata.title} />
+	<meta name="twitter:description" content={metadata.description} />
 	<meta name="robots" content="index, follow" />
 </svelte:head>
 
