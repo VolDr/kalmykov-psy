@@ -130,6 +130,29 @@ type Category = { category: string; questionnaires: Questionnaire[] };
 
 export const questionnaireCategories: Category[] = [
 	{
+		category: 'Стресс и кризис',
+		questionnaires: [
+			{
+				title: 'Шкала воспринимаемого стресса (PSS-10)',
+				link: '/questionnaires/pss10',
+				description: 'Оценка воспринимаемого стресса за последний месяц. Подсчёт по авторскому бланку.',
+				time: '3–5 минут'
+			},
+			{
+				title: 'Краткая шкала резилентности (BRS)',
+				link: '/questionnaires/brs',
+				description: 'Оценка воспринимаемой способности восстанавливаться после трудностей. Подсчёт по авторскому бланку.',
+				time: '2–3 минуты'
+			},
+			{
+				title: 'Скрининговый тест жизнестойкости (12 пунктов)',
+				link: '/questionnaires/hardiness12',
+				description: 'Оценка вовлечённости, контроля и принятия риска. Подсчёт по авторскому бланку.',
+				time: '3–5 минут'
+			}
+		]
+	},
+	{
 		category: 'Депрессия и тревожность',
 		questionnaires: [
 			{
@@ -221,7 +244,7 @@ export const questionnaireCategories: Category[] = [
 				time: '6-10 минут'
 			}
 		]
-	}
+	},
 	{
 		category: 'Ментализация',
 		questionnaires: [

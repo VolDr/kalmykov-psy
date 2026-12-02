@@ -40,7 +40,7 @@
 	const ogImage = $derived(new URL('/header.webp', url).href);
 
 	const title =
-		'Психологические тесты онлайн: выгорание, тревога, депрессия';
+		'Психологические тесты онлайн: выгорание, стресс, тревога, депрессия';
 	const description =
 		'Бесплатные научные опросники онлайн: выгорание (BAT), тревога (GAD-7), депрессия (PHQ-9), перфекционизм, прокрастинация, синдром самозванца. С пояснениями.';
 
@@ -61,6 +61,7 @@
 	};
 
 	type TopicId =
+		| 'stress'
 		| 'burnout'
 		| 'anxiety'
 		| 'depression'
@@ -79,6 +80,12 @@
 	};
 
 	const topics: Topic[] = [
+		{
+			id: 'stress',
+			title: 'Стресс и кризис',
+			description: 'Воспринимаемый стресс, восстановление после трудностей и жизнестойкость.',
+			icon: 'icon-[lucide--heart-pulse]'
+		},
 		{
 			id: 'burnout',
 			title: 'Выгорание',
@@ -128,7 +135,7 @@
 		{
 			id: 'other',
 			title: 'Другие темы',
-			description: 'Сон, стресс, самооценка, удовлетворённость жизнью и другие аспекты.',
+			description: 'Сон, самооценка, удовлетворённость жизнью и другие аспекты.',
 			icon: 'icon-[lucide--more-horizontal]'
 		}
 	];
@@ -145,6 +152,8 @@
 	function getTopicId(questionnaire: QuestionnaireWithCategory): TopicId {
 		const ownText = `${questionnaire.title} ${questionnaire.description}`.toLowerCase();
 		const categoryText = questionnaire.sourceCategory.toLowerCase();
+
+		if (questionnaire.sourceCategory === 'Стресс и кризис') return 'stress';
 
 		// раньше прокрастинации: «ipss» иначе совпадёт с «ips»
 		if (/(ментализац|рефлексивн|mzq|rfq|mentaliz)/i.test(ownText)) return 'mentalization';
