@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import AssessmentPage from './AssessmentPage.svelte';
 	import AssessmentQuestion from './AssessmentQuestion.svelte';
 	import AssessmentResult from './AssessmentResult.svelte';
@@ -8,10 +8,13 @@
 	import { stressScales, scoreStressScale, type StressScaleId } from '#lib/data/questionnaires/stress.js';
 	import { loadAssessmentState, saveAssessmentState } from '#lib/utils/questionnaire/assessmentState.js';
 
+	import { getLicensedStressForm } from '#lib/data/questionnaires/stressItems.js';
+
 	let { id }: { id: StressScaleId } = $props();
 	const scale = $derived(stressScales[id]);
+	const licensedForm = $derived(getLicensedStressForm(id));
 	const options = $derived(scale.labels.map((label, i) => ({ label, value: scale.min + i })));
-	const storageKey = $derived('questionnaire-' + id + '-source-form-v1');
+	const storageKey = $derived('questionnaire-' + id + (licensedForm ? '-licensed-form-v1' : '-source-form-v1'));
 	let answers = $state<Record<string, number>>({});
 	let currentStep = $state(0);
 	let showResults = $state(false);
@@ -21,7 +24,7 @@
 	const result = $derived(scoreStressScale(id, answers));
 	const canGoNext = $derived(options.some(o => o.value === answers[currentId]));
 
-	$effect(() => {
+	onMount(() => {
 		const stored = loadAssessmentState(storageKey, { answers: {} as Record<string, number>, currentStep: 0, showResults: false });
 		answers = stored.answers;
 		currentStep = Math.min(stored.currentStep, scale.numbers.length - 1);
@@ -52,19 +55,23 @@
 </script>
 
 <svelte:head>
-	<title>{scale.title} — подсчёт по опубликованному бланку</title>
+	<title>{scale.title} — {licensedForm ? 'опросник онлайн' : 'подсчёт по опубликованному бланку'}</title>
 	<meta name="description" content={scale.description} />
 	<meta name="robots" content="noindex, follow" />
 </svelte:head>
 
 <AssessmentPage title={scale.title} description={scale.description} time={scale.time} questions={scale.numbers.length + ' пунктов'} methodologyKey={id}>
+	{#if !licensedForm}
 	<div class="mb-5 rounded-xl border border-border p-4 text-[14px] leading-relaxed">
 		<p class="font-semibold text-navy">Подсчёт результатов по авторскому бланку</p>
 		<p class="mt-2">Откройте <a href={scale.source} target="_blank" rel="noopener noreferrer" class="font-semibold underline">русскоязычную публикацию</a> в соседней вкладке. {scale.location} Выберите ответы на соответствующие пункты. Полные формулировки здесь не воспроизводятся.</p>
 	</div>
+	{:else}
+	<p class="mb-5 text-sm text-foreground/70">Русскоязычная версия: <a href={scale.source} class="underline" target="_blank" rel="noopener noreferrer">{scale.citation}</a></p>
+	{/if}
 	{#if !showResults || !result}
-		<AssessmentWizard step={currentStep + 1} total={scale.numbers.length} instruction="Перенесите ответ из опубликованного бланка." canGoBack={currentStep > 0} {canGoNext} onback={() => { if (currentStep > 0) currentStep -= 1; }} onnext={next} nextLabel={currentStep === scale.numbers.length - 1 ? 'Показать результат' : 'Далее'}>
-			<AssessmentQuestion id={currentId} text={'Пункт № ' + scale.numbers[currentStep] + ' в авторском бланке'} {options} value={answers[currentId]} onchange={(value) => { answers = { ...answers, [currentId]: value }; }} />
+		<AssessmentWizard step={currentStep + 1} total={scale.numbers.length} instruction={licensedForm?.instruction ?? "Перенесите ответ из опубликованного бланка."} canGoBack={currentStep > 0} {canGoNext} onback={() => { if (currentStep > 0) currentStep -= 1; }} onnext={next} nextLabel={currentStep === scale.numbers.length - 1 ? 'Показать результат' : 'Далее'}>
+			<AssessmentQuestion id={currentId} text={licensedForm?.items[currentStep]?.text ?? ('Пункт № ' + scale.numbers[currentStep] + ' в авторском бланке')} {options} value={answers[currentId]} onchange={(value) => { answers = { ...answers, [currentId]: value }; }} />
 		</AssessmentWizard>
 	{:else}
 		<div bind:this={resultSection}>

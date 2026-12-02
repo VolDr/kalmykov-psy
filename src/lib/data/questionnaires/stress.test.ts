@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { scoreStressScale, stressScales, type StressScaleId } from './stress.js';
 
+import { validateLicensedStressForm } from './stressItems.js';
+
 const answers = (values: number[]) => Object.fromEntries(values.map((v, i) => ['q' + (i + 1), v]));
 
 describe('Russian stress scale keys', () => {
@@ -39,5 +41,17 @@ describe('Russian stress scale keys', () => {
 		expect(at(11)?.severity).toContain('Сниженная');
 		expect(at(17)?.severity).toContain('Сниженная');
 		expect(at(18)?.severity).toContain('Выше порога');
+	});
+});
+
+
+describe('licensed wording registry', () => {
+	it('rejects missing permission, incomplete lists and wrong source ordering', () => {
+		const valid = { permissionReference: 'test fixture only', instruction: 'Test instruction', items: stressScales.pss10.numbers.map(sourceNumber => ({ sourceNumber, text: 'Fixture ' + sourceNumber })) };
+		expect(validateLicensedStressForm('pss10', valid)).toBe(valid);
+		expect(validateLicensedStressForm('pss10', undefined)).toBeUndefined();
+		expect(validateLicensedStressForm('pss10', { ...valid, permissionReference: '' })).toBeUndefined();
+		expect(validateLicensedStressForm('pss10', { ...valid, items: valid.items.slice(1) })).toBeUndefined();
+		expect(validateLicensedStressForm('pss10', { ...valid, items: [...valid.items].reverse() })).toBeUndefined();
 	});
 });

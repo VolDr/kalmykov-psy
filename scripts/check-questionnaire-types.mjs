@@ -10,7 +10,9 @@ const scoped = [
   /^src\/routes\/\+layout\.server\.js$/,
   /^src\/routes\/sitemap\.xml\/\+server\.ts$/,
   /^src\/lib\/data\/questionnaireMethodology\.ts$/,
-  /^src\/lib\/components\/questionnaire\/Assessment(?:Page|Methodology)\.svelte$/,
+  /^src\/lib\/data\/questionnaires\/stress(?:Items)?\.ts$/,
+  /^src\/lib\/data\/content\.ts$/,
+  /^src\/lib\/components\/questionnaire\/(?:Assessment(?:Page|Methodology)|StressScoreForm)\.svelte$/,
   /^src\/lib\/components\/layout\/MainGridNew\.svelte$/,
   /^src\/lib\/utils\/questionnaire\/assessmentState\.ts$/
 ];

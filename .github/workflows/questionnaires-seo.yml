@@ -17,6 +17,16 @@ on:
       - 'scripts/check-questionnaire-seo.mjs'
       - 'scripts/check-questionnaire-types.mjs'
       - '.github/workflows/questionnaires-seo.yml'
+  push:
+    branches: [wip-2]
+    paths:
+      - 'src/routes/questionnaires/**'
+      - 'src/lib/components/questionnaire/**'
+      - 'src/lib/data/questionnaires/**'
+      - 'src/lib/data/content.ts'
+      - 'src/lib/data/questionnaireMethodology.ts'
+      - 'scripts/check-questionnaire-*.mjs'
+      - '.github/workflows/questionnaires-seo.yml'
   workflow_dispatch:
 
 permissions:
@@ -35,6 +45,8 @@ jobs:
           cache: npm
       - name: Dependencies
         run: npm ci
+      - name: Stress questionnaire scoring tests
+        run: npx vitest run src/lib/data/questionnaires/stress.test.ts
       - name: SEO invariants
         run: node scripts/check-questionnaire-seo.mjs
       - name: Full Svelte check (baseline errors reported)
