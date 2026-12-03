@@ -154,7 +154,9 @@
 	>
 </svelte:head>
 
-{#if !isAdminRoute && !isCodeRoute && !isLoginRoute && !burnoutQuestionnaireRoute && !isUsefulRoute && !isAdRoute && !isPaymentResult && !isTranslateRoute && !isMeetRoute && !isWebinarRoute}
+{#if isMeetRoute}
+	<Header initialMenuColor="black" />
+{:else if !isAdminRoute && !isCodeRoute && !isLoginRoute && !burnoutQuestionnaireRoute && !isUsefulRoute && !isAdRoute && !isPaymentResult && !isTranslateRoute && !isWebinarRoute}
 	{#if page.url.pathname !== '/test-landing'}
 		<Header initialMenuColor="white" />
 	{/if}
@@ -176,7 +178,7 @@
 {#if !isAdminRoute && !isCodeRoute && !isLoginRoute && !burnoutQuestionnaireRoute && !isPaymentResult && !isUsefulRoute && !isAdRoute && !isTranslateRoute && !isMeetRoute && !isWebinarRoute}
 	<TelegramBanner link={telegramChannel.link} text={telegramChannel.text} />
 {/if}
-{#if !isAdminRoute && !isCodeRoute && !isLoginRoute && !isPaymentResult && !isAdRoute && !isLegalRoute && !isTranslateRoute && !isMeetRoute && !isWebinarRoute}
+{#if isMeetRoute || (!isAdminRoute && !isCodeRoute && !isLoginRoute && !isPaymentResult && !isAdRoute && !isLegalRoute && !isTranslateRoute && !isWebinarRoute)}
 	<Footer />
 {/if}
 {#if isAdRoute || isLegalRoute}
