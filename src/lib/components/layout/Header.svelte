@@ -9,8 +9,9 @@
 
 	let {
 		initialMenuColor = 'black',
-		heroSelector = '[data-hero]'
-	}: { initialMenuColor?: 'black' | 'white'; heroSelector?: string } = $props();
+		heroSelector = '[data-hero]',
+		compactUntilXl = false
+	}: { initialMenuColor?: 'black' | 'white'; heroSelector?: string; compactUntilXl?: boolean } = $props();
 
 	let opened = $state(false);
 	let menuColor = $state<'black' | 'white'>(initialMenuColor);
@@ -121,7 +122,7 @@
 -->
 <!-- ====================== DESKTOP ====================== -->
 <!-- Внешний контейнер теперь ПРОЗРАЧНЫЙ — фон только на верхней строке -->
-<div bind:this={headerElement} class="fixed top-0 left-0 z-20 hidden w-full flex-col md:flex">
+<div bind:this={headerElement} class={cn("fixed top-0 left-0 z-20 hidden w-full flex-col", compactUntilXl ? "xl:flex" : "md:flex")}>
 	<!-- ОСНОВНАЯ строка: логотип + меню + кнопка — только ей даём фон/блюр -->
 	<div
 		class={cn(
@@ -202,7 +203,8 @@
 <!-- ====================== MOBILE BAR ====================== -->
 <div
 	class={cn(
-		'fixed top-0 left-0 z-50 flex h-14 w-full items-center justify-between px-4 transition-colors duration-200 md:hidden',
+		'fixed top-0 left-0 z-50 flex h-14 w-full items-center justify-between px-4 transition-colors duration-200',
+		compactUntilXl ? 'xl:hidden' : 'md:hidden',
 		(scrolled || opened) && 'bg-background/95 backdrop-blur-sm'
 	)}
 >
@@ -256,7 +258,8 @@
 	}}
 	onkeydown={handleKeydown}
 	class={cn(
-		'fixed inset-x-0 top-0 z-30 h-dvh touch-none overscroll-none bg-black/40 transition-opacity duration-200 md:hidden',
+		'fixed inset-x-0 top-0 z-30 h-dvh touch-none overscroll-none bg-black/40 transition-opacity duration-200',
+		compactUntilXl ? 'xl:hidden' : 'md:hidden',
 		opened ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
 	)}
 ></button>
@@ -266,7 +269,7 @@
 	role="dialog"
 	aria-modal="true"
 	aria-label="Мобильное меню"
-	class="t-panel-slide-x fixed top-0 right-0 z-40 flex h-dvh w-[84%] max-w-[320px] flex-col bg-background shadow-xl md:hidden"
+	class={cn("t-panel-slide-x fixed top-0 right-0 z-40 flex h-dvh w-[84%] max-w-[320px] flex-col bg-background shadow-xl", compactUntilXl ? "xl:hidden" : "md:hidden")}
 	data-open={opened ? 'true' : 'false'}
 >
 	<nav aria-label="Меню навигации мобильное" class="flex-1 overflow-y-auto px-4">

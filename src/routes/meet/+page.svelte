@@ -905,7 +905,7 @@
 		--meet-danger-text: oklch(0.40 0.14 27);
 		--meet-danger-bg: color-mix(in oklch, var(--destructive) 9%, var(--meet-surface));
 		--meet-danger-border: color-mix(in oklch, var(--destructive) 35%, var(--meet-border));
-		min-height: calc(100svh - 80px);
+		min-height: 100svh;
 		box-sizing: border-box;
 		/* The shared site header is fixed; reserve its height on every room state. */
 		padding-top: 80px;
@@ -989,16 +989,53 @@
 	.device-popover .device-request, .device-popover .device-refresh { min-height: 44px; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; }
 	.device-popover .device-help { font-size: 14px; }
 	.error { width: max-content; overflow-wrap: anywhere; }
-	@media(max-width:767px) {
+	@media(max-width:1279px) {
 		.meet { padding-top: 56px; }
+	}
+	/* Keep flex/grid descendants inside the viewport, including long participant names. */
+	.call, .call-main, .tiles, .tile, .empty-tile, .fields, .toolbar { min-width: 0; }
+	.tile-label { max-width: calc(100% - 38px); overflow-wrap: anywhere; }
+	.tile-label :global(svg) { flex-shrink: 0; }
+	.member-row > span { min-width: 0; }
+	.chat-messages, .members-list { min-height: 0; }
+	.toolbar > button, .blur-toolbar > button { flex-shrink: 0; }
+	.call-meta { max-width: 100%; }
+	.error { box-sizing: border-box; max-width: min(600px, calc(100vw - 24px)); }
+	@media(max-width:850px) {
+		.tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+		.empty-tile { min-height: 170px; }
+		.chat { height: min(300px, 45dvh); flex-shrink: 0; }
+		.toolbar {
+			position: sticky;
+			bottom: 0;
+			z-index: 16;
+			background: var(--meet-page);
+			border-top: 1px solid var(--meet-border);
+			padding-bottom: max(12px, env(safe-area-inset-bottom));
+		}
+		.blur-popover {
+			position: fixed;
+			left: 50%;
+			right: auto;
+			bottom: max(120px, calc(env(safe-area-inset-bottom) + 108px));
+			transform: translateX(-50%);
+			width: min(280px, calc(100vw - 32px));
+			max-height: 45dvh;
+			overflow-y: auto;
+		}
 	}
 	@media(max-width:520px) {
 		.panel { padding: 12px 12px 20px; }
 		.fields { padding: 16px 4px 0; }
 		.video-buttons { right: 8px; bottom: 8px; gap: 5px; }
-		.userlabel { left: 8px; bottom: 60px; }
-		.toolbar { gap: 8px; padding: 8px 0; }
-		.blur-popover { left: auto; right: 0; transform: none; max-width: calc(100vw - 32px); }
+		.userlabel { left: 8px; top: 8px; bottom: auto; }
+		.placeholder { padding: 28px 8px 52px; gap: 8px; text-align: center; }
+		.avatar { width: 48px; height: 48px; }
+		.tiles { grid-template-columns: minmax(0, 1fr); }
+		.toolbar { gap: 8px; padding: 8px 0 max(8px, env(safe-area-inset-bottom)); }
+		.primary { padding-inline: 12px; }
+		.call-top { padding-inline: 4px; }
+		.tile-label { max-width: calc(100% - 24px); left: 12px; bottom: 12px; }
 		.device-popover { padding: 16px; }
 		.member-row { flex-wrap: wrap; }
 	}

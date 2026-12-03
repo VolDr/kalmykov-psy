@@ -155,7 +155,7 @@
 </svelte:head>
 
 {#if isMeetRoute}
-	<Header initialMenuColor="black" />
+	<Header initialMenuColor="black" compactUntilXl />
 {:else if !isAdminRoute && !isCodeRoute && !isLoginRoute && !burnoutQuestionnaireRoute && !isUsefulRoute && !isAdRoute && !isPaymentResult && !isTranslateRoute && !isWebinarRoute}
 	{#if page.url.pathname !== '/test-landing'}
 		<Header initialMenuColor="white" />
