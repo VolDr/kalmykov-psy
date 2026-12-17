@@ -115,6 +115,7 @@
 		<div bind:this={resultSection}>
 			<AssessmentResult
 				value={mean}
+				min={1}
 				max={5}
 				decimals={2}
 				severity="Средний ответ без индивидуальной категории"

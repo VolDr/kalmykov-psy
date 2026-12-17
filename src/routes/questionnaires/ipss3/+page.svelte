@@ -115,6 +115,7 @@
 			<AssessmentResult
 				title="Результат IPSS-3"
 				value={score}
+				min={questions.length}
 				max={18}
 				severity="Сумма баллов без диагностической категории"
 				tone="neutral"

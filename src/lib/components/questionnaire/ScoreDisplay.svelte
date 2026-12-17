@@ -9,12 +9,14 @@
 	import type { ScoringInterpretation } from '#lib/data/questionnaires/types.js';
 	import type { SubscaleResult } from '#lib/utils/questionnaire/scoringEngine.js';
 	import { cn } from '#lib/utils.js';
+	import { scoreBarPosition } from '#lib/utils/questionnaire/scoreBarPosition.js';
 
 	type Props = {
 		score: number;
 		maxScore: number;
 		interpretation: ScoringInterpretation;
 		averageScore?: number;
+		minAverageScore?: number;
 		maxAverageScore?: number;
 		subscales?: SubscaleResult[];
 		beforeRecommendations?: Snippet;
@@ -24,6 +26,7 @@
 		score,
 		maxScore,
 		interpretation,
+		minAverageScore,
 		maxAverageScore = 5,
 		averageScore,
 		subscales,
@@ -54,12 +57,25 @@
 
 	const mainTextClass = $derived(getText(interpretation.color));
 
+	function averagePosition(value: number) {
+		return minAverageScore !== undefined
+			? scoreBarPosition(value, minAverageScore, maxAverageScore)
+			: Math.min(100, Math.round((value / maxAverageScore) * 100));
+	}
+
 	const mainPercent = $derived(
 		averageScore !== undefined
-			? Math.min(100, Math.round((averageScore / maxAverageScore) * 100))
+			? averagePosition(averageScore)
 			: Math.min(100, Math.round((score / maxScore) * 100))
 	);
 </script>
+
+{#snippet averageEndpoints()}
+	<div class="mt-1 flex justify-between text-xs text-foreground/65">
+		<span>{minAverageScore}</span>
+		<span>{maxAverageScore}</span>
+	</div>
+{/snippet}
 
 <div class="space-y-8 md:space-y-10">
 	<!-- Общий показатель -->
@@ -68,11 +84,16 @@
 			Общий показатель
 		</div>
 
-		<div class="mb-5 h-2.5 w-full overflow-hidden rounded-full bg-[#e4dccb]">
-			<div
-				class="h-full rounded-full transition-[width] duration-500"
-				style="width: {mainPercent}%; background: {getMeter(interpretation.color)};"
-			></div>
+		<div class="mb-5">
+			<div class="h-2.5 w-full overflow-hidden rounded-full bg-[#e4dccb]">
+				<div
+					class="h-full rounded-full transition-[width] duration-500"
+					style="width: {mainPercent}%; background: {getMeter(interpretation.color)};"
+				></div>
+			</div>
+			{#if averageScore !== undefined && minAverageScore !== undefined}
+				{@render averageEndpoints()}
+			{/if}
 		</div>
 
 		<div class="flex flex-wrap items-end justify-between gap-2">
@@ -110,7 +131,7 @@
 					{@const subPercent =
 						subscale.displayMethod === 'sum'
 							? Math.min(100, Math.round((subscale.score / subscale.maxScore) * 100))
-							: Math.min(100, Math.round((subscale.averageScore / maxAverageScore) * 100))}
+							: averagePosition(subscale.averageScore)}
 
 					<article class="rounded-2xl bg-card p-5 md:p-6">
 						<div class="mb-3 flex flex-col gap-1.5 md:flex-row md:items-start md:justify-between">
@@ -137,11 +158,16 @@
 							</div>
 						</div>
 
-						<div class="mb-3 h-2 w-full overflow-hidden rounded-full bg-[#e4dccb]">
-							<div
-								class="h-full rounded-full"
-								style="width: {subPercent}%; background: {getMeter(subscale.interpretation.color)};"
-							></div>
+						<div class="mb-3">
+							<div class="h-2 w-full overflow-hidden rounded-full bg-[#e4dccb]">
+								<div
+									class="h-full rounded-full"
+									style="width: {subPercent}%; background: {getMeter(subscale.interpretation.color)};"
+								></div>
+							</div>
+							{#if subscale.displayMethod !== 'sum' && minAverageScore !== undefined}
+								{@render averageEndpoints()}
+							{/if}
 						</div>
 
 						{#if subscale.description}

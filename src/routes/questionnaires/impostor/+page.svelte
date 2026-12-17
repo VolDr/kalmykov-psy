@@ -102,6 +102,7 @@
 		groups.map((group) => ({
 			name: group.name,
 			value: group.items.reduce((sum, item) => sum + (answers[`q${item}`] ?? 0), 0),
+			min: group.items.length,
 			max: group.items.length * 5,
 			tone: 'neutral' as const,
 			description: group.description
@@ -209,6 +210,7 @@
 			<AssessmentResult
 				title="Результат"
 				value={score}
+				min={questions.length}
 				max={125}
 				thresholds={[52, 69, 86]}
 				severity={result.severity}

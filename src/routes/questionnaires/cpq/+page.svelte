@@ -67,6 +67,7 @@
 		{
 			name: 'Самооценка на основании достижений',
 			value: factorScore(factorIds.achievements),
+			min: factorIds.achievements.length,
 			max: 20,
 			tone: 'neutral' as const,
 			description: 'Насколько самооценка связана с достижением высоких стандартов.'
@@ -74,6 +75,7 @@
 		{
 			name: 'Соответствие высоким стандартам',
 			value: factorScore(factorIds.standards),
+			min: factorIds.standards.length,
 			max: 20,
 			tone: 'neutral' as const,
 			description: 'Стремление поддерживать высокие стандарты, в том числе ценой других сфер жизни.'
@@ -81,6 +83,7 @@
 		{
 			name: 'Негативное оценивание результатов',
 			value: factorScore(factorIds.negativeEvaluation),
+			min: factorIds.negativeEvaluation.length,
 			max: 8,
 			tone: 'neutral' as const,
 			description: 'Склонность замечать недостигнутое и обесценивать достигнутое.'
@@ -169,6 +172,7 @@
 			<AssessmentResult
 				title="Результат CPQ"
 				value={total}
+				min={questions.length}
 				max={48}
 				severity="Суммарный показатель без диагностического порога"
 				tone="neutral"

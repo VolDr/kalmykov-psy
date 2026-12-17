@@ -150,6 +150,7 @@
 		<div bind:this={resultSection}>
 			<AssessmentResult
 				value={score}
+				min={questions.length}
 				max={45}
 				thresholds={[23, 38]}
 				severity={result.severity}

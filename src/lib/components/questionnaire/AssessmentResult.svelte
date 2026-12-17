@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
 	import Button from '#lib/components/ui/Button.svelte';
+	import { scoreBarPosition } from '#lib/utils/questionnaire/scoreBarPosition.js';
 
 	export type ResultTone = 'neutral' | 'green' | 'yellow' | 'orange' | 'red';
 	export type ResultSubscale = {
 		name: string;
 		value: number;
+		min?: number;
 		max: number;
 		severity?: string;
 		tone: ResultTone;
@@ -16,6 +18,7 @@
 	type Props = {
 		title?: string;
 		value: number;
+		min?: number;
 		max: number;
 		decimals?: number;
 		severity: string;
@@ -32,6 +35,7 @@
 	let {
 		title = 'Ваш результат',
 		value,
+		min = 0,
 		max,
 		decimals = 0,
 		severity,
@@ -54,10 +58,6 @@
 	} as const;
 
 	const scaleNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
-
-	function barPercent(value: number, min: number, max: number) {
-		return Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
-	}
 
 	const copyText = $derived.by(() => {
 		const lines = [title, `${value.toFixed(decimals)} / ${max.toFixed(decimals)}`, severity];
@@ -107,23 +107,24 @@
 
 {#snippet scaleBar(
 	barValue: number,
+	barMin: number,
 	barMax: number,
 	barTone: ResultTone,
 	marks: number[],
 	heightClass: string
 )}
-	{@const min = zoneScale?.min ?? 0}
+	{@const rangeMin = zoneScale?.min ?? barMin}
 	<div
 		class={`relative w-full ${heightClass}`}
 		role={zoneScale ? 'img' : undefined}
 		aria-label={zoneScale && marks.length === 2
-			? `Шкала от ${min} до ${barMax}. Оранжевая зона начинается с ${scaleNumber.format(marks[0])}, красная с ${scaleNumber.format(marks[1])}.`
+			? `Шкала от ${rangeMin} до ${barMax}. Оранжевая зона начинается с ${scaleNumber.format(marks[0])}, красная с ${scaleNumber.format(marks[1])}.`
 			: undefined}
 	>
 		<div class="h-full w-full overflow-hidden rounded-full bg-[#e4dccb]">
 			<div
 				class="h-full rounded-full transition-[width] duration-500 ease-out-quart"
-				style={`width: ${barPercent(barValue, min, barMax)}%; background: ${colors[barTone].bar};`}
+				style={`width: ${scoreBarPosition(barValue, rangeMin, barMax)}%; background: ${colors[barTone].bar};`}
 			></div>
 		</div>
 		{#each marks as mark (mark)}
@@ -131,11 +132,17 @@
 				class={zoneScale
 					? 'pointer-events-none absolute -inset-y-0.5 w-px -translate-x-1/2 rounded-full bg-navy/65'
 					: 'pointer-events-none absolute -top-1 -bottom-1 w-0.5 -translate-x-1/2 rounded-full bg-navy/70'}
-				style={`left: ${barPercent(mark, min, barMax)}%;`}
+				style={`left: ${scoreBarPosition(mark, rangeMin, barMax)}%;`}
 				aria-hidden="true"
 			></span>
 		{/each}
 	</div>
+	{#if rangeMin > 0 && !zoneScale}
+		<div class="mt-1 flex justify-between text-xs text-foreground/65">
+			<span>{rangeMin}</span>
+			<span>{barMax}</span>
+		</div>
+	{/if}
 {/snippet}
 
 <section class="scroll-mt-20 space-y-7" aria-live="polite">
@@ -147,7 +154,7 @@
 
 	<div class="rounded-[22px] bg-card p-6 sm:p-8">
 		<div class="mb-4">
-			{@render scaleBar(value, max, tone, thresholds, 'h-2.5')}
+			{@render scaleBar(value, min, max, tone, thresholds, 'h-2.5')}
 			{#if zoneScale}
 				<div aria-hidden="true" class="mt-1 flex justify-between text-xs text-foreground/65">
 					<span>{zoneScale.min}</span>
@@ -192,6 +199,7 @@
 						<div class="mt-3">
 							{@render scaleBar(
 								subscale.value,
+								subscale.min ?? 0,
 								subscale.max,
 								subscale.tone,
 								subscale.thresholds ?? [],

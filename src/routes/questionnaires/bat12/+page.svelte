@@ -147,6 +147,7 @@
 		<div bind:this={resultSection}>
 			<AssessmentResult
 				value={mean}
+				min={1}
 				max={5}
 				decimals={2}
 				thresholds={[2.54, 2.96]}

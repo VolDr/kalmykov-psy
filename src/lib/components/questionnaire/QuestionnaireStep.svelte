@@ -24,6 +24,7 @@
 
 	type Props = {
 		config: QuestionnaireConfig;
+		minAverageScore?: number;
 		showEmailStep?: boolean;
 		title?: string;
 		/** Опросник дошёл до результатов — страница может отправить своё событие */
@@ -40,6 +41,7 @@
 
 	let {
 		config,
+		minAverageScore,
 		showEmailStep = true,
 		title,
 		oncomplete,
@@ -521,6 +523,7 @@
 				maxScore={config.scoring.maxScore}
 				interpretation={currentScore.interpretation}
 				averageScore={currentScore.averageScore}
+				{minAverageScore}
 				maxAverageScore={config.scoring.maxAverageScore}
 				subscales={currentScore.subscales}
 				beforeRecommendations={undefined}

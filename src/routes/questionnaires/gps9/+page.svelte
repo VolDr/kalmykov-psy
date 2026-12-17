@@ -128,6 +128,7 @@
 			<AssessmentResult
 				title="Результат GPS-9"
 				value={mean}
+				min={1}
 				max={5}
 				decimals={2}
 				severity="Средний балл без диагностической категории"

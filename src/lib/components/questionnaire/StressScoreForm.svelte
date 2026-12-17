@@ -98,7 +98,7 @@
 		</AssessmentWizard>
 	{:else}
 		<div bind:this={resultSection}>
-			<AssessmentResult title={scale.title + ' — результат'} value={result.total} max={result.max} severity={result.severity} tone="neutral" subscales={result.subscales} recommendation={scale.recommendation} note={scale.note}>
+			<AssessmentResult title={scale.title + ' — результат'} value={result.total} min={scale.numbers.length * scale.min} max={result.max} severity={result.severity} tone="neutral" subscales={result.subscales} recommendation={scale.recommendation} note={scale.note}>
 				{#snippet actions()}<Button type="button" variant="secondary" onclick={reset}>Пройти заново</Button>{/snippet}
 			</AssessmentResult>
 		</div>

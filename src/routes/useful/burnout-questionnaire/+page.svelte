@@ -46,6 +46,7 @@
 <div class="min-h-screen bg-background">
 	<Questionnaire
 		config={bat23Config}
+		minAverageScore={1}
 		showEmailStep={false}
 		title="Опросник на уровень выгорания"
 		oncomplete={handleComplete}
