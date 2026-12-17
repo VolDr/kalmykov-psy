@@ -20,8 +20,8 @@
 
 	let { title, description, time, questions, methodologyKey, children }: Props = $props();
 
-	// Дата последней правки текстов опросников — для разметки schema.org.
-	const updatedIso = '2026-10-22';
+	// Дата для страниц без индивидуальной отметки об обновлении.
+	const previousUpdatedIso = '2026-10-22';
 
 	const siteUrl = (import.meta.env.VITE_URL || 'https://kalmykov-psy.ru').replace(/\/+$/, '');
 	const details = $derived<MethodologyPage | undefined>(
@@ -48,7 +48,7 @@
 				headline: details.title,
 				description: details.intro,
 				inLanguage: 'ru-RU',
-				dateModified: updatedIso,
+				dateModified: details.updatedIso ?? previousUpdatedIso,
 				author,
 				isPartOf: { '@type': 'WebSite', name: 'Андрей Калмыков, психолог', url: `${siteUrl}/` },
 				citation: details.sources.map((source) => ({
