@@ -324,7 +324,7 @@
 								</span>
 
 								<span
-									class="flex h-10 w-10 items-center justify-center rounded-full border border-transparent text-navy transition-all group-hover:translate-x-1 group-hover:border-primary group-hover:text-primary"
+									class="flex h-10 w-10 items-center justify-center rounded-full border border-transparent text-navy transition-all group-hover:border-primary group-hover:text-primary"
 									aria-hidden="true"
 								>
 									<span class="icon-[lucide--arrow-right] h-[22px] w-[22px]"></span>
