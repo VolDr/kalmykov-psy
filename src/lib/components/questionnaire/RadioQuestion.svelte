@@ -5,6 +5,12 @@
   Логика/пропсы не изменены, добавлен опциональный `number` (порядковый номер вопроса).
 -->
 <script lang="ts">
+	import { getContext } from 'svelte';
+	import {
+		answerInteractionContext,
+		moveAnswerFocus,
+		type ChooseAnswer
+	} from '#lib/utils/questionnaire/answerInteraction.js';
 	import type { QuestionnaireQuestion } from '#lib/data/questionnaires/types.js';
 	import { cn } from '#lib/utils.js';
 
@@ -17,6 +23,7 @@
 	};
 
 	let { question, value, onChange, disabled = false, number }: Props = $props();
+	const chooseAnswer = getContext<ChooseAnswer | undefined>(answerInteractionContext);
 
 	const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -40,7 +47,12 @@
 			</span>
 		{/if}
 		<div class="flex-1">
-			<h3 class="text-[18px] leading-snug font-medium text-foreground md:text-[22px]">
+			<h3
+				id={'question-' + question.id}
+				tabindex="-1"
+				data-question-prompt={chooseAnswer ? '' : undefined}
+				class="text-[18px] leading-snug font-medium text-foreground outline-none md:text-[22px]"
+			>
 				{question.text}
 				{#if question.optional}
 					<span class="ml-1 text-xs font-normal opacity-50">(опционально)</span>
@@ -58,31 +70,24 @@
 		</div>
 	</div>
 
-	<div class="flex flex-col gap-2 md:ml-[58px] md:gap-3" role="radiogroup">
+	<div
+		class="flex flex-col gap-2 md:ml-[58px] md:gap-3"
+		role={chooseAnswer ? 'group' : 'radiogroup'}
+		aria-labelledby={'question-' + question.id}
+	>
 		{#each question.options ?? [] as option, index}
 			{@const itemId = `${question.id}-${index}`}
 			{@const isSelected = value === option.value}
 
-			<label
-				for={itemId}
-				class={cn(
-					'flex items-center gap-4 rounded-2xl border-[1.5px] px-4 py-3 transition-all duration-200 md:px-6 md:py-[18px]',
-					isSelected
-						? 'border-primary bg-primary/10'
-						: 'border-[#d8cfbc] bg-background hover:border-primary',
-					disabled ? 'cursor-default opacity-60' : 'cursor-pointer'
-				)}
-			>
-				<input
-					type="radio"
-					id={itemId}
-					name={question.id}
-					{disabled}
-					checked={isSelected}
-					onchange={() => !disabled && onChange(option.value)}
-					class="sr-only"
-				/>
+			{@const optionClasses = cn(
+				'flex items-center gap-4 rounded-2xl border-[1.5px] px-4 py-3 transition-all duration-200 md:px-6 md:py-[18px]',
+				isSelected
+					? 'border-primary bg-primary/10'
+					: 'border-[#d8cfbc] bg-background hover:border-primary',
+				disabled ? 'cursor-default opacity-60' : 'cursor-pointer'
+			)}
 
+			{#snippet optionBody()}
 				<span
 					class={cn(
 						'relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
@@ -109,7 +114,37 @@
 						{getPointsLabel(option.points)}
 					</span>
 				{/if}
-			</label>
+			{/snippet}
+
+			{#if chooseAnswer}
+				<button
+					type="button"
+					{disabled}
+					data-question-answer={option.value}
+					aria-pressed={isSelected}
+					onclick={(event) => chooseAnswer(event, () => onChange(option.value))}
+					onkeydown={moveAnswerFocus}
+					class={cn(
+						optionClasses,
+						'w-full text-left focus-visible:ring-2 focus-visible:ring-primary/35 focus-visible:ring-offset-2'
+					)}
+				>
+					{@render optionBody()}
+				</button>
+			{:else}
+				<label for={itemId} class={optionClasses}>
+					<input
+						type="radio"
+						id={itemId}
+						name={question.id}
+						{disabled}
+						checked={isSelected}
+						onchange={() => !disabled && onChange(option.value)}
+						class="sr-only"
+					/>
+					{@render optionBody()}
+				</label>
+			{/if}
 		{/each}
 	</div>
 </div>

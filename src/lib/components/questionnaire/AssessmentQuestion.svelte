@@ -1,4 +1,11 @@
 <script lang="ts">
+	import { getContext } from 'svelte';
+	import {
+		answerInteractionContext,
+		moveAnswerFocus,
+		type ChooseAnswer
+	} from '#lib/utils/questionnaire/answerInteraction.js';
+
 	export type AssessmentOption = {
 		label: string;
 		value: number;
@@ -25,6 +32,13 @@
 		error = false,
 		hint
 	}: Props = $props();
+
+	const chooseAnswer = getContext<ChooseAnswer | undefined>(answerInteractionContext);
+
+	function choose(event: MouseEvent, value: number) {
+		if (chooseAnswer) chooseAnswer(event, () => onchange(value));
+		else onchange(value);
+	}
 </script>
 
 <fieldset
@@ -33,7 +47,9 @@
 	aria-describedby={error ? `${id}-error` : undefined}
 >
 	<legend
-		class="mb-3 w-full text-[16px] leading-[1.45] font-semibold text-navy md:mb-4 md:text-[18px]"
+		tabindex="-1"
+		data-question-prompt
+		class="mb-3 w-full text-[16px] leading-[1.45] font-semibold text-navy outline-none md:mb-4 md:text-[18px]"
 	>
 		{text}
 	</legend>
@@ -46,25 +62,22 @@
 
 	<div class="grid gap-2">
 		{#each options as option}
-			<label
-				class={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-[14px] leading-snug transition-[border-color,background-color,color] duration-200 ease-out-quart md:min-h-12 md:px-4 md:py-3 md:text-[15px] ${
+			<button
+				type="button"
+				aria-pressed={value === option.value}
+				data-question-answer={option.value}
+				{disabled}
+				onclick={(event) => choose(event, option.value)}
+				onkeydown={moveAnswerFocus}
+				class={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left text-[14px] leading-snug transition-[border-color,background-color,color] duration-200 ease-out-quart focus-visible:ring-2 focus-visible:ring-primary/35 focus-visible:ring-offset-2 md:min-h-12 md:px-4 md:py-3 md:text-[15px] ${
 					value === option.value
 						? 'border-primary text-primary-foreground'
 						: 'border-border bg-background text-foreground/80 hover:border-primary/60 hover:bg-card'
 				} ${disabled ? 'cursor-default opacity-70' : ''}`}
 				style:background-color={value === option.value ? 'var(--primary)' : undefined}
 			>
-				<input
-					type="radio"
-					name={id}
-					value={option.value}
-					checked={value === option.value}
-					{disabled}
-					onchange={() => onchange(option.value)}
-					class="peer sr-only"
-				/>
 				<span
-					class={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-[border-color,box-shadow] duration-200 peer-focus-visible:ring-2 peer-focus-visible:ring-primary/35 peer-focus-visible:ring-offset-2 ${
+					class={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-[border-color,box-shadow] duration-200 ${
 						value === option.value ? 'border-primary-foreground' : 'border-foreground/35'
 					}`}
 					aria-hidden="true"
@@ -74,7 +87,7 @@
 					{/if}
 				</span>
 				<span>{option.label}</span>
-			</label>
+			</button>
 		{/each}
 	</div>
 

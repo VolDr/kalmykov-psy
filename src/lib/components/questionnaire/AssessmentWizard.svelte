@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { tick, type Snippet } from 'svelte';
+	import { setContext, tick, type Snippet } from 'svelte';
+	import {
+		answerInteractionContext,
+		createAnswerActivationGuard,
+		type ChooseAnswer
+	} from '#lib/utils/questionnaire/answerInteraction.js';
 	import Button from '#lib/components/ui/Button.svelte';
 
 	type Props = {
@@ -25,24 +30,57 @@
 		canGoNext = false,
 		onback,
 		onnext,
-		nextLabel = 'Далее'
+		nextLabel = 'Показать результат'
 	}: Props = $props();
 
 	const progress = $derived(Math.min(100, Math.max(0, (step / Math.max(total, 1)) * 100)));
 	let section = $state<HTMLElement>();
-	let previousStep = $state<number>();
+	let previousStep: number | undefined;
+	let answerPending = false;
+	const activation = createAnswerActivationGuard();
+
+	const chooseAnswer: ChooseAnswer = (event, saveAnswer) => {
+		const answeredStep = step;
+		if (answerPending || !activation.accept(event, answeredStep)) return;
+
+		answerPending = true;
+		saveAnswer();
+		// PHQ-9 can add or remove its optional follow-up after the answer.
+		void tick().then(() => {
+			answerPending = false;
+			if (!section?.isConnected || step !== answeredStep || !canGoNext) return;
+			if (step < total) onnext();
+			else if (event.detail === 0)
+				section.querySelector<HTMLButtonElement>('[data-questionnaire-submit] button')?.focus();
+		});
+	};
+	setContext(answerInteractionContext, chooseAnswer);
+
+	function goBack(event: MouseEvent) {
+		if (event.detail > 1) return;
+		activation.reset();
+		onback?.();
+	}
+
+	function submitResult(event: MouseEvent) {
+		if (!answerPending && activation.accept(event, step)) onnext();
+	}
 
 	$effect(() => {
 		const activeStep = step;
-		if (previousStep === undefined) {
-			previousStep = activeStep;
-			return;
-		}
-		if (activeStep === previousStep) return;
-
+		const changed = previousStep !== undefined && activeStep !== previousStep;
 		previousStep = activeStep;
+		if (!changed) return;
+
 		void tick().then(() => {
-			section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+			if (!section?.isConnected || activeStep !== step) return;
+			section.querySelector<HTMLElement>('[data-question-prompt]')?.focus({ preventScroll: true });
+			section.scrollIntoView({
+				behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+					? 'instant'
+					: 'smooth',
+				block: 'start'
+			});
 		});
 	});
 </script>
@@ -54,10 +92,20 @@
 >
 	<div class="mb-3 md:mb-5">
 		<div
-			class="mb-1.5 flex items-center justify-between text-[12px] font-semibold text-foreground/55 md:text-[13px]"
+			class="mb-1.5 grid min-h-11 grid-cols-[1fr_auto_1fr] items-center gap-2 text-[12px] font-semibold text-foreground/55 md:text-[13px]"
 		>
-			<span>{stepLabel} {step} из {total}</span>
-			<span>{Math.round(progress)}%</span>
+			{#if canGoBack}
+				<button
+					type="button"
+					onclick={goBack}
+					class="col-start-1 row-start-1 inline-flex min-h-11 min-w-11 items-center gap-1.5 justify-self-start rounded-lg px-2 text-foreground/75 hover:bg-card focus-visible:ring-2 focus-visible:ring-primary/45"
+				>
+					<span class="icon-[lucide--arrow-left] size-4" aria-hidden="true"></span>
+					Назад
+				</button>
+			{/if}
+			<span class="col-start-2 row-start-1">{stepLabel} {step} из {total}</span>
+			<span class="col-start-3 row-start-1 justify-self-end">{Math.round(progress)}%</span>
 		</div>
 		<div
 			class="h-1.5 w-full overflow-hidden rounded-full bg-border"
@@ -84,23 +132,20 @@
 	>
 		{@render children()}
 
-		<div
-			class="sticky bottom-0 z-10 -mx-4 mt-4 -mb-4 flex gap-3 rounded-b-2xl border-t border-border bg-[#fdfcf9] px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:mt-6 md:mb-0 md:rounded-none md:border-0 md:bg-transparent md:p-0"
-		>
-			<div class="flex-1">
-				{#if canGoBack}
-					<Button
-						type="button"
-						variant="secondary"
-						onclick={onback}
-						class="w-full justify-center border-transparent bg-card text-foreground hover:bg-[#ebe7dc]"
-						>Назад</Button
-					>
-				{/if}
-			</div>
-			<Button type="button" onclick={onnext} disabled={!canGoNext} class="flex-1 justify-center"
-				>{nextLabel}</Button
+		{#if step >= total}
+			<div
+				class="sticky bottom-0 z-10 -mx-4 mt-4 -mb-4 flex rounded-b-2xl border-t border-border bg-[#fdfcf9] px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:mt-6 md:mb-0 md:rounded-none md:border-0 md:bg-transparent md:p-0"
+				data-questionnaire-submit
 			>
-		</div>
+				<Button
+					type="button"
+					onclick={submitResult}
+					disabled={!canGoNext}
+					class="flex-1 justify-center"
+				>
+					{nextLabel}
+				</Button>
+			</div>
+		{/if}
 	</div>
 </section>

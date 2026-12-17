@@ -1,4 +1,10 @@
 <script lang="ts">
+	import { setContext, tick } from 'svelte';
+	import {
+		answerInteractionContext,
+		createAnswerActivationGuard,
+		type ChooseAnswer
+	} from '#lib/utils/questionnaire/answerInteraction.js';
 	import { browser } from '$app/env';
 	import { reachGoal } from '#lib/metrika.js';
 	import QuestionRenderer from './QuestionRenderer.svelte';
@@ -98,38 +104,27 @@
 	let resultsSection: HTMLElement | undefined = $state(undefined);
 	let hasInitialScrolled = false;
 
-	function handleKeydown(e: KeyboardEvent) {
-		if (state.currentStep < 0 || state.showResults) return;
+	let questionPanel = $state<HTMLElement>();
+	const activation = createAnswerActivationGuard();
 
-		const tag = (e.target as HTMLElement).tagName;
-		const inputType = (e.target as HTMLInputElement).type;
-		// Текстовые поля — не перехватываем Enter/Space/Backspace, только стрелки
-		const isText =
-			tag === 'TEXTAREA' || (tag === 'INPUT' && inputType !== 'radio' && inputType !== 'checkbox');
+	const chooseAnswer: ChooseAnswer = (event, saveAnswer) => {
+		if (!currentQuestion || state.showResults || !activation.accept(event, state.currentStep)) return;
+		saveAnswer();
+		if (nextQuestionIndex < questionSteps.length) nextStep();
+		else if (event.detail === 0)
+			void tick().then(() =>
+				questionPanel?.querySelector<HTMLButtonElement>('[data-questionnaire-submit] button')?.focus()
+			);
+	};
+	setContext(answerInteractionContext, chooseAnswer);
 
-		if (e.key === 'ArrowRight') {
-			// Всегда перехватываем, чтобы radio не переключал вариант
-			e.preventDefault();
-			if (canProceedQuestion) nextStep();
-		} else if (e.key === 'ArrowLeft') {
-			e.preventDefault();
-			prevStep();
-		} else if ((e.key === 'Enter' || e.key === ' ') && !isText) {
-			if (canProceedQuestion) {
-				e.preventDefault();
-				nextStep();
-			}
-		} else if (e.key === 'Backspace' && !isText) {
-			e.preventDefault();
-			prevStep();
-		}
+	function focusQuestion() {
+		const step = state.currentStep;
+		void tick().then(() => {
+			if (step !== state.currentStep || state.showResults) return;
+			questionPanel?.querySelector<HTMLElement>('[data-question-prompt]')?.focus({ preventScroll: true });
+		});
 	}
-
-	$effect(() => {
-		if (!browser) return;
-		document.addEventListener('keydown', handleKeydown);
-		return () => document.removeEventListener('keydown', handleKeydown);
-	});
 
 	$effect(() => {
 		isMounted = true;
@@ -265,6 +260,16 @@
 		}).catch((err) => console.error('Silent email send error:', err));
 	}
 
+	const nextQuestionIndex = $derived.by(() => {
+		let nextIdx = state.currentStep + 1;
+		while (
+			nextIdx < questionSteps.length &&
+			!shouldDisplayQuestion(questionSteps[nextIdx], state.answers)
+		)
+			nextIdx++;
+		return nextIdx;
+	});
+
 	function nextStep() {
 		if (state.currentStep === -1 && !canProceedFromEmail) return;
 		if (state.currentStep >= 0 && !canProceedQuestion) return;
@@ -273,15 +278,11 @@
 			reachGoal('questionnaire_email_submitted');
 		}
 
-		let nextIdx = state.currentStep + 1;
-
-		while (nextIdx < questionSteps.length) {
-			if (shouldDisplayQuestion(questionSteps[nextIdx], state.answers)) break;
-			nextIdx++;
-		}
+		const nextIdx = nextQuestionIndex;
 
 		if (nextIdx < questionSteps.length) {
 			state.currentStep = nextIdx;
+			focusQuestion();
 			window.scrollTo({ top: 0, behavior: 'smooth' });
 
 			const progress = Math.round(((nextIdx + 1) / questionSteps.length) * 100);
@@ -303,7 +304,12 @@
 		}
 	}
 
-	function prevStep() {
+	function finishOrSkip(event: MouseEvent) {
+		if (activation.accept(event, state.currentStep)) nextStep();
+	}
+
+	function prevStep(event: MouseEvent) {
+		if (event.detail > 1) return;
 		// initialStep, а не -1: при showEmailStep=false шага -1 не существует,
 		// и уход на него (стрелкой влево или Backspace с первого вопроса)
 		// оставлял пустой экран
@@ -317,7 +323,9 @@
 				prevIdx--;
 			}
 
+			activation.reset();
 			state.currentStep = Math.max(prevIdx, initialStep);
+			focusQuestion();
 
 			if (state.showResults) {
 				state.showResults = false;
@@ -328,6 +336,7 @@
 	}
 
 	function handleReset() {
+		activation.reset();
 		state.answers = {};
 		state.email = '';
 		state.consent = false;
@@ -428,8 +437,18 @@
 					</h2>
 				{/if}
 				<div class="mb-3 md:mb-6">
-					<div class="mb-1.5 flex justify-end text-xs font-medium text-gray-500 md:mb-2">
-						<span>Вопрос {state.currentStep + 1} из {questionSteps.length}</span>
+					<div class="mb-1.5 flex min-h-11 items-center justify-between gap-2 text-xs font-medium text-gray-500 md:mb-2">
+						{#if canGoBack}
+							<button
+								type="button"
+								onclick={prevStep}
+								class="inline-flex min-h-11 min-w-11 items-center gap-1.5 rounded-lg px-2 text-foreground/75 hover:bg-card focus-visible:ring-2 focus-visible:ring-primary/45"
+							>
+								<span class="icon-[lucide--arrow-left] size-4" aria-hidden="true"></span>
+								Назад
+							</button>
+						{/if}
+						<span class="ml-auto">Вопрос {state.currentStep + 1} из {questionSteps.length}</span>
 					</div>
 					<div class="h-1.5 w-full overflow-hidden rounded-full bg-gray-200">
 						<div
@@ -447,40 +466,34 @@
 					</div>
 				{/if}
 
-				<div class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm md:rounded-2xl md:p-8">
+				<div bind:this={questionPanel} class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm md:rounded-2xl md:p-8">
 					<QuestionRenderer
 						question={currentQuestion}
 						value={state.answers[currentQuestion.id]}
 						onChange={(value) => {
-							state.answers[currentQuestion!.id] = value;
+							if (currentQuestion) state.answers[currentQuestion.id] = value;
 						}}
 						shouldDisplay={true}
 						disabled={false}
 						answers={state.answers}
 					/>
 
-					<!-- На мобильном прилипают к низу экрана: «Далее» видна без прокрутки -->
-					<div
-						class="sticky bottom-0 z-10 -mx-4 mt-4 -mb-4 flex gap-3 rounded-b-xl border-t border-gray-100 bg-white px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:mt-6 md:mb-0 md:rounded-none md:border-0 md:bg-transparent md:p-0"
-					>
-						{#if canGoBack}
-							<Button
-								variant="secondary"
-								onclick={prevStep}
-								class="flex-1 justify-center border-transparent bg-gray-100 text-foreground hover:bg-gray-200"
-							>
-								Назад
-							</Button>
-						{/if}
-						<Button
-							variant="primary"
-							onclick={nextStep}
-							disabled={!canProceedQuestion}
-							class="flex-1 justify-center"
+					{#if nextQuestionIndex >= questionSteps.length || !currentQuestion.required}
+						<div
+							class="sticky bottom-0 z-10 -mx-4 mt-4 -mb-4 flex rounded-b-xl border-t border-gray-100 bg-white px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:mt-6 md:mb-0 md:rounded-none md:border-0 md:bg-transparent md:p-0"
+							data-questionnaire-submit
 						>
-							Далее
-						</Button>
-					</div>
+							<Button
+								type="button"
+								variant="primary"
+								onclick={finishOrSkip}
+								disabled={!canProceedQuestion}
+								class="flex-1 justify-center"
+							>
+								{nextQuestionIndex >= questionSteps.length ? 'Показать результат' : 'Пропустить'}
+							</Button>
+						</div>
+					{/if}
 				</div>
 			</div>
 		</div>

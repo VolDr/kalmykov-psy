@@ -188,7 +188,7 @@
 					? 'Можно пропустить. Ответ помогает понять влияние симптомов на жизнь.'
 					: undefined}
 			/>
-			{#if currentQuestion.id === 'q9' && hasSafetySignal}
+			{#if (currentQuestion.id === 'q9' || isImpactQuestion) && hasSafetySignal}
 				<div
 					class="mt-3 rounded-xl bg-red-50 px-4 py-3 text-[13px] leading-relaxed text-red-900"
 					role="alert"
