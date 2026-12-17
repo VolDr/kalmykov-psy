@@ -143,16 +143,17 @@
 			});
 		}
 	</script>
-	<noscript
-		><div>
-			<img
-				src="https://mc.yandex.ru/watch/105424317"
-				style="position:absolute; left:-9999px;"
-				alt="Yandex.Metrika counter"
-			/>
-		</div></noscript
-	>
 </svelte:head>
+
+<noscript
+	><div>
+		<img
+			src="https://mc.yandex.ru/watch/105424317"
+			style="position:absolute; left:-9999px;"
+			alt="Yandex.Metrika counter"
+		/>
+	</div></noscript
+>
 
 {#if isMeetRoute}
 	<Header initialMenuColor="black" compactUntilXl />
