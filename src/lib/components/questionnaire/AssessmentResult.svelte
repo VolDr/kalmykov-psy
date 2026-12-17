@@ -23,6 +23,7 @@
 		recommendation: string;
 		note?: string;
 		thresholds?: number[];
+		zoneScale?: { min: number };
 		subscales?: ResultSubscale[];
 		copyNotice?: { title: string; text: string; linkLabel: string; href: string };
 		actions?: Snippet;
@@ -38,6 +39,7 @@
 		recommendation,
 		note,
 		thresholds = [],
+		zoneScale,
 		subscales = [],
 		copyNotice,
 		actions
@@ -50,6 +52,12 @@
 		orange: { text: 'text-[#b45d32]', bar: 'oklch(0.65 0.13 48)' },
 		red: { text: 'text-[#a64235]', bar: 'oklch(0.58 0.16 30)' }
 	} as const;
+
+	const scaleNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+
+	function barPercent(value: number, min: number, max: number) {
+		return Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
+	}
 
 	const copyText = $derived.by(() => {
 		const lines = [title, `${value.toFixed(decimals)} / ${max.toFixed(decimals)}`, severity];
@@ -104,17 +112,26 @@
 	marks: number[],
 	heightClass: string
 )}
-	<div class={`relative w-full ${heightClass}`}>
+	{@const min = zoneScale?.min ?? 0}
+	<div
+		class={`relative w-full ${heightClass}`}
+		role={zoneScale ? 'img' : undefined}
+		aria-label={zoneScale && marks.length === 2
+			? `Шкала от ${min} до ${barMax}. Оранжевая зона начинается с ${scaleNumber.format(marks[0])}, красная с ${scaleNumber.format(marks[1])}.`
+			: undefined}
+	>
 		<div class="h-full w-full overflow-hidden rounded-full bg-[#e4dccb]">
 			<div
 				class="h-full rounded-full transition-[width] duration-500 ease-out-quart"
-				style={`width: ${Math.min(100, Math.max(0, (barValue / barMax) * 100))}%; background: ${colors[barTone].bar};`}
+				style={`width: ${barPercent(barValue, min, barMax)}%; background: ${colors[barTone].bar};`}
 			></div>
 		</div>
 		{#each marks as mark (mark)}
 			<span
-				class="pointer-events-none absolute -top-1 -bottom-1 w-0.5 -translate-x-1/2 rounded-full bg-navy/70"
-				style={`left: ${Math.min(100, Math.max(0, (mark / barMax) * 100))}%;`}
+				class={zoneScale
+					? 'pointer-events-none absolute -inset-y-0.5 w-px -translate-x-1/2 rounded-full bg-navy/65'
+					: 'pointer-events-none absolute -top-1 -bottom-1 w-0.5 -translate-x-1/2 rounded-full bg-navy/70'}
+				style={`left: ${barPercent(mark, min, barMax)}%;`}
 				aria-hidden="true"
 			></span>
 		{/each}
@@ -131,6 +148,15 @@
 	<div class="rounded-[22px] bg-card p-6 sm:p-8">
 		<div class="mb-4">
 			{@render scaleBar(value, max, tone, thresholds, 'h-2.5')}
+			{#if zoneScale}
+				<div aria-hidden="true" class="mt-1 flex justify-between text-xs text-foreground/65">
+					<span>{zoneScale.min}</span>
+					<span>{max}</span>
+				</div>
+				<p class="mt-1 text-[13px] leading-snug text-foreground/75">
+					Первая отметка — начало оранжевой зоны, вторая — красной. У каждой шкалы свои границы.
+				</p>
+			{/if}
 		</div>
 
 		<div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">

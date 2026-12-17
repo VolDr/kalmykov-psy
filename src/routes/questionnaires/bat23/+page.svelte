@@ -195,6 +195,7 @@
 				max={5}
 				decimals={2}
 				thresholds={[2.59, 3.02]}
+				zoneScale={{ min: 1 }}
 				severity={totalResult.severity}
 				tone={totalResult.tone}
 				recommendation={totalResult.recommendation}
