@@ -8,7 +8,6 @@
 		type ResultTone
 	} from '#lib/components/questionnaire/AssessmentResult.svelte';
 	import AssessmentWizard from '#lib/components/questionnaire/AssessmentWizard.svelte';
-	import Button from '#lib/components/ui/Button.svelte';
 	import {
 		loadAssessmentState,
 		saveAssessmentState
@@ -138,6 +137,12 @@
 	function setAnswer(id: string, value: number) {
 		answers = { ...answers, [id]: value };
 	}
+	function skipImpactAnswer() {
+		const nextAnswers = { ...answers };
+		delete nextAnswers.impact;
+		answers = nextAnswers;
+	}
+
 	async function next() {
 		if (!canGoNext) return;
 		if (currentStep < flowQuestions.length - 1) {
@@ -188,6 +193,8 @@
 				: 'Насколько часто это беспокоило вас в течение прошедших двух недель?'}
 			canGoBack={currentStep > 0}
 			{canGoNext}
+			canSkipFinalAnswer={isImpactQuestion}
+			onskipfinal={skipImpactAnswer}
 			onback={back}
 			onnext={next}
 			nextLabel={currentStep === flowQuestions.length - 1 ? 'Показать результат' : 'Далее'}
@@ -202,18 +209,20 @@
 					? 'Можно пропустить. Ответ помогает понять влияние симптомов на жизнь.'
 					: undefined}
 			/>
-			{#if (currentQuestion.id === 'q9' || isImpactQuestion) && hasSafetySignal}
-				<div
-					class="mt-3 rounded-xl bg-red-50 px-4 py-3 text-[13px] leading-relaxed text-red-900"
-					role="alert"
-				>
-					Этот ответ требует отдельного внимания независимо от общего балла. Если вам сейчас
-					небезопасно,
-					<a href="/sos" class="font-semibold underline underline-offset-4"
-						>откройте контакты срочной помощи</a
-					>.
-				</div>
-			{/if}
+			{#snippet notice()}
+				{#if (currentQuestion.id === 'q9' || isImpactQuestion) && hasSafetySignal}
+					<div
+						class="mt-3 rounded-xl bg-red-50 px-4 py-3 text-[13px] leading-relaxed text-red-900"
+						role="alert"
+					>
+						Этот ответ требует отдельного внимания независимо от общего балла. Если вам сейчас
+						небезопасно,
+						<a href="/sos" class="font-semibold underline underline-offset-4"
+							>откройте контакты срочной помощи</a
+						>.
+					</div>
+				{/if}
+			{/snippet}
 		</AssessmentWizard>
 	{:else}
 		<div bind:this={resultSection}>
@@ -239,16 +248,8 @@
 				severity={result.severity}
 				tone={result.tone}
 				recommendation={result.recommendation}
-				note="PHQ-9 является скрининговой шкалой. Диагноз ставит специалист после полноценной оценки."
-			>
-				{#snippet actions()}<Button
-						type="button"
-						variant="secondary"
-						onclick={reset}
-						class="bg-primary text-primary-foreground outline-none hover:bg-primary-light"
-						>Пройти заново</Button
-					>{/snippet}
-			</AssessmentResult>
+				onrestart={reset}
+			/>
 		</div>
 	{/if}
 </AssessmentPage>

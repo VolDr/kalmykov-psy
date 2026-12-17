@@ -8,7 +8,6 @@
 		type ResultTone
 	} from '#lib/components/questionnaire/AssessmentResult.svelte';
 	import AssessmentWizard from '#lib/components/questionnaire/AssessmentWizard.svelte';
-	import Button from '#lib/components/ui/Button.svelte';
 	import {
 		loadAssessmentState,
 		saveAssessmentState
@@ -160,15 +159,8 @@
 				severity={result.severity}
 				tone={result.tone}
 				recommendation={result.recommendation}
-			>
-				{#snippet actions()}<Button
-						type="button"
-						variant="secondary"
-						onclick={reset}
-						class="bg-primary text-primary-foreground outline-none hover:bg-primary-light"
-						>Пройти заново</Button
-					>{/snippet}
-			</AssessmentResult>
+				onrestart={reset}
+			/>
 		</div>
 	{/if}
 </AssessmentPage>

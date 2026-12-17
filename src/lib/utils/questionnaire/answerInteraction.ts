@@ -35,11 +35,14 @@ export function createAnswerActivationGuard() {
 	};
 }
 
+export function preventRepeatedActivation(event: KeyboardEvent): boolean {
+	if (!event.repeat || (event.key !== 'Enter' && event.key !== ' ')) return false;
+	event.preventDefault();
+	return true;
+}
+
 export function moveAnswerFocus(event: KeyboardEvent) {
-	if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
-		event.preventDefault();
-		return;
-	}
+	if (preventRepeatedActivation(event)) return;
 
 	const { key } = event;
 	if (!['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(key)) return;

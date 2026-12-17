@@ -6,7 +6,6 @@
 	import AssessmentQuestion from './AssessmentQuestion.svelte';
 	import AssessmentResult from './AssessmentResult.svelte';
 	import AssessmentWizard from './AssessmentWizard.svelte';
-	import Button from '#lib/components/ui/Button.svelte';
 	import { stressScales, scoreStressScale, type StressScaleId } from '#lib/data/questionnaires/stress.js';
 	import { loadAssessmentState, saveAssessmentState } from '#lib/utils/questionnaire/assessmentState.js';
 
@@ -99,16 +98,13 @@
 </svelte:head>
 
 <AssessmentPage title={scale.title} description={scale.description} time={scale.time} questions={scale.numbers.length + ' пунктов'} methodologyKey={id}>
-	<p class="mb-5 text-sm text-foreground/70">Русскоязычная версия: <a href={scale.source} class="underline" target="_blank" rel="noopener noreferrer">{form.source}</a></p>
 	{#if !showResults || !result}
 		<AssessmentWizard step={currentStep + 1} total={scale.numbers.length} instruction={form.instruction} canGoBack={currentStep > 0} {canGoNext} onback={back} onnext={next} nextLabel={currentStep === scale.numbers.length - 1 ? 'Показать результат' : 'Далее'}>
 			<AssessmentQuestion id={currentId} text={form.stem ? form.stem + ' ' + form.items[currentStep].text.replace(/^… /, '') : form.items[currentStep].text} {options} value={answers[currentId]} onchange={(value) => { answers = { ...answers, [currentId]: value }; }} />
 		</AssessmentWizard>
 	{:else}
 		<div bind:this={resultSection}>
-			<AssessmentResult title={scale.title + ' — результат'} value={result.total} min={scale.numbers.length * scale.min} max={result.max} severity={result.severity} tone="neutral" zones={id === 'hardiness12' ? hardinessZones : []} subscales={result.subscales} recommendation={scale.recommendation} note={scale.note}>
-				{#snippet actions()}<Button type="button" variant="secondary" onclick={reset}>Пройти заново</Button>{/snippet}
-			</AssessmentResult>
+			<AssessmentResult title={scale.title + ' — результат'} value={result.total} min={scale.numbers.length * scale.min} max={result.max} severity={result.severity} tone="neutral" zones={id === 'hardiness12' ? hardinessZones : []} subscales={result.subscales} recommendation={scale.recommendation} note={'note' in scale ? scale.note : undefined} onrestart={reset} />
 		</div>
 	{/if}
 </AssessmentPage>

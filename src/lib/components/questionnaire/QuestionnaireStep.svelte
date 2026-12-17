@@ -4,12 +4,14 @@
 		answerInteractionContext,
 		answersBefore,
 		createAnswerActivationGuard,
+		preventRepeatedActivation,
 		type ChooseAnswer
 	} from '#lib/utils/questionnaire/answerInteraction.js';
 	import { browser } from '$app/env';
 	import { reachGoal } from '#lib/metrika.js';
 	import QuestionRenderer from './QuestionRenderer.svelte';
 	import ScoreDisplay from './ScoreDisplay.svelte';
+	import RestartQuestionnaireButton from './RestartQuestionnaireButton.svelte';
 	import NextSteps from './NextSteps.svelte';
 	import type { QuestionnaireConfig } from '#lib/data/questionnaires/types.js';
 	import {
@@ -112,16 +114,24 @@
 	let hasInitialScrolled = false;
 
 	let questionPanel = $state<HTMLElement>();
+	let reviewing = $state(false);
 	const activation = createAnswerActivationGuard();
 
+	function showReview() {
+		reviewing = true;
+		void tick().then(() => {
+			if (reviewing && !state.showResults) {
+				questionPanel?.querySelector<HTMLButtonElement>('[data-questionnaire-submit] button')
+					?.focus();
+			}
+		});
+	}
+
 	const chooseAnswer: ChooseAnswer = (event, saveAnswer) => {
-		if (!currentQuestion || state.showResults || !activation.accept(event, state.currentStep)) return;
+		if (!currentQuestion || reviewing || state.showResults || !activation.accept(event, state.currentStep)) return;
 		saveAnswer();
 		if (nextQuestionIndex < questionSteps.length) nextStep();
-		else if (event.detail === 0)
-			void tick().then(() =>
-				questionPanel?.querySelector<HTMLButtonElement>('[data-questionnaire-submit] button')?.focus()
-			);
+		else if (canProceedQuestion) showReview();
 	};
 	setContext(answerInteractionContext, chooseAnswer);
 
@@ -328,10 +338,25 @@
 	}
 
 	function finishOrSkip(event: MouseEvent) {
-		if (activation.accept(event, state.currentStep)) nextStep();
+		const last = nextQuestionIndex >= questionSteps.length;
+		if (!activation.accept(event, state.currentStep + (reviewing ? 1 : 0))) return;
+		if (last && !reviewing) {
+			if (currentQuestion && !currentQuestion.required) {
+				delete state.answers[currentQuestion.id];
+				showReview();
+			}
+			return;
+		}
+		nextStep();
 	}
 
 	function prevStep() {
+		if (reviewing && !state.showResults) {
+			activation.reset();
+			reviewing = false;
+			focusQuestion();
+			return;
+		}
 		// initialStep, а не -1: при showEmailStep=false шага -1 не существует,
 		// и уход на него (стрелкой влево или Backspace с первого вопроса)
 		// оставлял пустой экран
@@ -360,6 +385,7 @@
 
 	function handleReset() {
 		activation.reset();
+		reviewing = false;
 		state.answers = {};
 		state.email = '';
 		state.consent = false;
@@ -481,7 +507,7 @@
 					</div>
 				</div>
 
-				{#if currentSubheadingText}
+				{#if currentSubheadingText && !reviewing}
 					<div
 						class="mb-3 rounded-lg bg-background px-3 py-2 text-center text-[13px] leading-snug font-medium text-foreground/80 md:mb-4 md:py-3 md:text-base"
 					>
@@ -494,18 +520,20 @@
 					data-final-question={nextQuestionIndex >= questionSteps.length ? '' : undefined}
 					class="group/question rounded-xl border border-gray-100 bg-white p-4 shadow-sm md:rounded-2xl md:p-8"
 				>
-					<QuestionRenderer
-						question={currentQuestion}
-						value={state.answers[currentQuestion.id]}
-						onChange={(value) => {
-							if (currentQuestion) state.answers[currentQuestion.id] = value;
-						}}
-						shouldDisplay={true}
-						disabled={false}
-						answers={state.answers}
-					/>
+					{#if !reviewing}
+						<QuestionRenderer
+							question={currentQuestion}
+							value={state.answers[currentQuestion.id]}
+							onChange={(value) => {
+								if (currentQuestion) state.answers[currentQuestion.id] = value;
+							}}
+							shouldDisplay={true}
+							disabled={false}
+							answers={state.answers}
+						/>
+					{/if}
 
-					{#if nextQuestionIndex >= questionSteps.length || !currentQuestion.required}
+					{#if reviewing || !currentQuestion.required}
 						<div
 							class="sticky bottom-0 z-10 -mx-4 mt-4 -mb-4 flex rounded-b-xl border-t border-gray-100 bg-white px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:mt-6 md:mb-0 md:rounded-none md:border-0 md:bg-transparent md:p-0"
 							data-questionnaire-submit
@@ -514,10 +542,11 @@
 								type="button"
 								variant="primary"
 								onclick={finishOrSkip}
+								onkeydown={preventRepeatedActivation}
 								disabled={!canProceedQuestion}
 								class="flex-1 justify-center"
 							>
-								{nextQuestionIndex >= questionSteps.length ? 'Показать результат' : 'Пропустить'}
+								{reviewing ? 'Показать результат' : 'Пропустить'}
 							</Button>
 						</div>
 					{/if}
@@ -743,18 +772,7 @@
 				{/if}
 
 				<div class="mt-12 flex flex-col items-center">
-					<ButtonSvg
-						mode="button"
-						onclick={handleReset}
-						variant="1"
-						mobileWidth="180px"
-						mobileHeight="80px"
-						width="190px"
-						fill="#e7e2db"
-						textColor="#25221f"
-					>
-						Пройти заново
-					</ButtonSvg>
+					<RestartQuestionnaireButton onclick={handleReset} />
 				</div>
 			</section>
 		</div>

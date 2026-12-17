@@ -5,7 +5,6 @@
 	import AssessmentQuestion from '#lib/components/questionnaire/AssessmentQuestion.svelte';
 	import AssessmentResult from '#lib/components/questionnaire/AssessmentResult.svelte';
 	import AssessmentWizard from '#lib/components/questionnaire/AssessmentWizard.svelte';
-	import Button from '#lib/components/ui/Button.svelte';
 	import { rfq8Questions, scoreRfq8 } from '#lib/data/questionnaires/rfq8.js';
 	import { loadAssessmentState, saveAssessmentState } from '#lib/utils/questionnaire/assessmentState.js';
 
@@ -121,15 +120,8 @@
 			]}
 				recommendation="Опросник даёт две независимые оценки от 0 до 3. Более высокий RFQ-C может отражать чрезмерную уверенность в собственных выводах о мыслях и чувствах; более высокий RFQ-U — выраженную неопределённость. Эти показатели не складываются в общий балл и не устанавливают диагноз."
 				note="Результаты рассчитаны с помощью нелинейного перекодирования исходных ответов, а не их простого суммирования. Русский перевод ещё не прошёл отдельную психометрическую валидацию. Клинические пороги не применяются; двухфакторная модель RFQ является предметом научной дискуссии."
-			>
-				{#snippet actions()}<Button
-					type="button"
-					variant="secondary"
-					onclick={reset}
-					class="bg-primary text-primary-foreground outline-none hover:bg-primary-light"
-					>Пройти заново</Button
-				>{/snippet}
-			</AssessmentResult>
+				onrestart={reset}
+			/>
 		</div>
 	{/if}
 </AssessmentPage>

@@ -5,7 +5,6 @@
 	import AssessmentQuestion from '#lib/components/questionnaire/AssessmentQuestion.svelte';
 	import AssessmentResult from '#lib/components/questionnaire/AssessmentResult.svelte';
 	import AssessmentWizard from '#lib/components/questionnaire/AssessmentWizard.svelte';
-	import Button from '#lib/components/ui/Button.svelte';
 	import {
 		loadAssessmentState,
 		saveAssessmentState
@@ -120,15 +119,8 @@
 				severity="Сумма баллов без диагностической категории"
 				tone="neutral"
 				recommendation="Чем выше балл, тем сильнее выражены переживания самозванца: страх провала, разоблачения и того, что вы не оправдаете ожиданий. Пороговых значений у шкалы нет, поэтому результат удобнее всего сравнивать с вашими же повторными замерами. Для ориентира: у немецких подростков средний балл был около 12. Для подробной оценки пройдите полную шкалу феномена самозванца из 25 вопросов."
-			>
-				{#snippet actions()}<Button
-						type="button"
-						variant="secondary"
-						onclick={reset}
-						class="bg-primary text-primary-foreground outline-none hover:bg-primary-light"
-						>Пройти заново</Button
-					>{/snippet}
-			</AssessmentResult>
+				onrestart={reset}
+			/>
 		</div>
 	{/if}
 </AssessmentPage>

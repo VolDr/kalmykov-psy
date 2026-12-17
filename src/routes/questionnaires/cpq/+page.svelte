@@ -5,7 +5,6 @@
 	import AssessmentQuestion from '#lib/components/questionnaire/AssessmentQuestion.svelte';
 	import AssessmentResult from '#lib/components/questionnaire/AssessmentResult.svelte';
 	import AssessmentWizard from '#lib/components/questionnaire/AssessmentWizard.svelte';
-	import Button from '#lib/components/ui/Button.svelte';
 	import {
 		loadAssessmentState,
 		saveAssessmentState
@@ -179,15 +178,8 @@
 				recommendation="Удобнее всего сравнивать этот балл с вашими собственными повторными измерениями. Важен не только балл, но и то, мешают ли высокие стандарты отдыху, отношениям, работе и самооценке."
 				note="Для ориентира: в исследованиях исходной версии средний балл в общей выборке был около 24–25, у пациенток с расстройствами пищевого поведения — около 28,5 (Egan и др., 2016). Это не нормы русской версии."
 				{subscales}
-			>
-				{#snippet actions()}<Button
-						type="button"
-						variant="secondary"
-						onclick={reset}
-						class="bg-primary text-primary-foreground outline-none hover:bg-primary-light"
-						>Пройти заново</Button
-					>{/snippet}
-			</AssessmentResult>
+				onrestart={reset}
+			/>
 		</div>
 	{/if}
 </AssessmentPage>

@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { tick, type Snippet } from 'svelte';
+	import { tick } from 'svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import { scoreBarPosition } from '#lib/utils/questionnaire/scoreBarPosition.js';
 	import ScoreZoneBar from './ScoreZoneBar.svelte';
-	import ScoreZoneDetails from './ScoreZoneDetails.svelte';
+	import RestartQuestionnaireButton from './RestartQuestionnaireButton.svelte';
 	import type { ScoreZone } from '#lib/utils/questionnaire/scoreZones.js';
 
 	export type ResultTone = 'neutral' | 'green' | 'yellow' | 'orange' | 'red';
@@ -31,7 +31,7 @@
 		zones?: readonly ScoreZone[];
 		subscales?: ResultSubscale[];
 		copyNotice?: { title: string; text: string; linkLabel: string; href: string };
-		actions?: Snippet;
+		onrestart?: () => void;
 	};
 
 	let {
@@ -47,7 +47,7 @@
 		zones = [],
 		subscales = [],
 		copyNotice,
-		actions
+		onrestart
 	}: Props = $props();
 
 	const colors = {
@@ -58,12 +58,9 @@
 		red: { text: 'text-[#a64235]', bar: 'oklch(0.58 0.16 30)' }
 	} as const;
 
-	const zoneDetails = $derived([
-		...(zones.length > 1 ? [{ name: 'Общий балл', zones }] : []),
-		...subscales.flatMap((scale) =>
-			scale.zones && scale.zones.length > 1 ? [{ name: scale.name, zones: scale.zones }] : []
-		)
-	]);
+	const hasZones = $derived(
+		zones.length > 1 || subscales.some((scale) => (scale.zones?.length ?? 0) > 1)
+	);
 
 	const copyText = $derived.by(() => {
 		const lines = [title, `${value.toFixed(decimals)} / ${max.toFixed(decimals)}`, severity];
@@ -148,7 +145,7 @@
 	<div class="rounded-[22px] bg-card p-6 sm:p-8">
 		<div class="mb-4">
 			{@render scaleBar(value, min, max, tone, zones, 'h-2.5')}
-			{#if zoneDetails.length > 0}
+			{#if hasZones}
 				<p class="mt-1 text-[13px] leading-snug text-foreground/75">
 					Верхняя полоска делит шкалу на зоны. Нижняя показывает, где ваш балл.
 				</p>
@@ -207,8 +204,6 @@
 		</div>
 	{/if}
 
-	<ScoreZoneDetails scales={zoneDetails} />
-
 	<div>
 		<h3 class="mb-3 font-caveat text-[28px] font-bold text-navy md:text-[32px]">
 			Как понимать результат
@@ -232,8 +227,8 @@
 		>
 			{copied ? 'Результат скопирован' : 'Скопировать результат'}
 		</Button>
-		{#if actions}
-			{@render actions()}
+		{#if onrestart}
+			<RestartQuestionnaireButton onclick={onrestart} />
 		{/if}
 	</div>
 </section>

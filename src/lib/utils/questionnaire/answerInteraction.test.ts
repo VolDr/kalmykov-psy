@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { answersBefore, createAnswerActivationGuard } from './answerInteraction.js';
+import {
+	answersBefore,
+	createAnswerActivationGuard,
+	preventRepeatedActivation
+} from './answerInteraction.js';
 
 const pointer = (timeStamp: number, x = 40, y = 90, detail = 1) => ({
 	timeStamp,
@@ -15,6 +19,36 @@ describe('questionnaire answer activation', () => {
 		expect(guard.accept(pointer(80, 40, 90, 2), 2)).toBe(false);
 		expect(guard.accept(pointer(120, 45, 93), 2)).toBe(false);
 		expect(guard.accept(pointer(380), 2)).toBe(true);
+	});
+
+	it('blocks a second tap handed from the final choice to the confirmation at the same position', () => {
+		const guard = createAnswerActivationGuard();
+		expect(guard.accept(pointer(10), 23)).toBe(true);
+		expect(guard.accept(pointer(180), 24)).toBe(false);
+		expect(guard.accept(pointer(450), 24)).toBe(true);
+	});
+
+	it('does not let a held key activate a newly focused result button', () => {
+		let prevented = 0;
+		const preventDefault = () => {
+			prevented += 1;
+		};
+		for (const key of ['Enter', ' ']) {
+			expect(
+				preventRepeatedActivation({ key, repeat: true, preventDefault } as KeyboardEvent)
+			).toBe(true);
+		}
+		expect(
+			preventRepeatedActivation({ key: 'Enter', repeat: false, preventDefault } as KeyboardEvent)
+		).toBe(false);
+		expect(
+			preventRepeatedActivation({
+				key: 'ArrowRight',
+				repeat: true,
+				preventDefault
+			} as KeyboardEvent)
+		).toBe(false);
+		expect(prevented).toBe(2);
 	});
 
 	it('accepts a quick selection elsewhere and allows choosing the saved value after Back', () => {

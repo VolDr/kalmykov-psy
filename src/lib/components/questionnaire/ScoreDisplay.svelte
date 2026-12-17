@@ -5,7 +5,6 @@
 -->
 <script lang="ts">
 	import ScoreZoneBar from './ScoreZoneBar.svelte';
-	import ScoreZoneDetails from './ScoreZoneDetails.svelte';
 	import type { ScoreZone } from '#lib/utils/questionnaire/scoreZones.js';
 	import type { Snippet } from 'svelte';
 	import MarkdownLink from '#lib/components/MarkdownLink.svelte';
@@ -75,13 +74,6 @@
 			? averagePosition(averageScore)
 			: Math.min(100, Math.round((score / maxScore) * 100))
 	);
-	const zoneDetails = $derived([
-		...(zones.length > 1 ? [{ name: 'Общий показатель', zones }] : []),
-		...(subscales ?? []).flatMap((scale) => {
-			const bands = subscaleZones[scale.id];
-			return bands && bands.length > 1 ? [{ name: scale.name, zones: bands }] : [];
-		})
-	]);
 </script>
 
 {#snippet averageEndpoints()}
@@ -220,8 +212,6 @@
 			</div>
 		</section>
 	{/if}
-
-	<ScoreZoneDetails scales={zoneDetails} />
 
 	{#if beforeRecommendations}
 		{@render beforeRecommendations()}

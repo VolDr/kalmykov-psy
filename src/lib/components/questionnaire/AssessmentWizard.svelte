@@ -3,6 +3,7 @@
 	import {
 		answerInteractionContext,
 		createAnswerActivationGuard,
+		preventRepeatedActivation,
 		type ChooseAnswer
 	} from '#lib/utils/questionnaire/answerInteraction.js';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -18,6 +19,9 @@
 		onback?: () => void;
 		onnext: () => void;
 		nextLabel?: string;
+		canSkipFinalAnswer?: boolean;
+		onskipfinal?: () => void;
+		notice?: Snippet;
 	};
 
 	let {
@@ -30,18 +34,33 @@
 		canGoNext = false,
 		onback,
 		onnext,
-		nextLabel = 'Показать результат'
+		nextLabel = 'Показать результат',
+		canSkipFinalAnswer = false,
+		onskipfinal,
+		notice
 	}: Props = $props();
 
 	const progress = $derived(Math.min(100, Math.max(0, (step / Math.max(total, 1)) * 100)));
 	let section = $state<HTMLElement>();
 	let previousStep: number | undefined;
 	let answerPending = false;
+	let reviewStep = $state<number | null>(null);
+	const reviewing = $derived(reviewStep === step && step >= total && canGoNext);
 	const activation = createAnswerActivationGuard();
+
+	function showReview() {
+		reviewStep = step;
+		void tick().then(() => {
+			if (reviewing) {
+				section?.querySelector<HTMLButtonElement>('[data-questionnaire-submit] button')
+					?.focus();
+			}
+		});
+	}
 
 	const chooseAnswer: ChooseAnswer = (event, saveAnswer) => {
 		const answeredStep = step;
-		if (answerPending || !activation.accept(event, answeredStep)) return;
+		if (answerPending || reviewing || !activation.accept(event, answeredStep)) return;
 
 		answerPending = true;
 		saveAnswer();
@@ -50,19 +69,32 @@
 			answerPending = false;
 			if (!section?.isConnected || step !== answeredStep || !canGoNext) return;
 			if (step < total) onnext();
-			else if (event.detail === 0)
-				section.querySelector<HTMLButtonElement>('[data-questionnaire-submit] button')?.focus();
+			else showReview();
 		});
 	};
 	setContext(answerInteractionContext, chooseAnswer);
 
 	function goBack() {
 		activation.reset();
-		onback?.();
+		if (reviewing) {
+			reviewStep = null;
+			void tick().then(() =>
+				section?.querySelector<HTMLElement>('[data-question-prompt]')?.focus({ preventScroll: true })
+			);
+		} else {
+			onback?.();
+		}
+	}
+
+	function skipLastAnswer(event: MouseEvent) {
+		if (answerPending || reviewing || !canSkipFinalAnswer || !activation.accept(event, step)) return;
+		onskipfinal?.();
+		showReview();
 	}
 
 	function submitResult(event: MouseEvent) {
-		if (!answerPending && activation.accept(event, step)) onnext();
+		// Treat review as a different activation target even when it replaces an answer under a tap.
+		if (!answerPending && reviewing && activation.accept(event, step + 1)) onnext();
 	}
 
 	$effect(() => {
@@ -95,7 +127,7 @@
 		<div
 			class="mb-1.5 grid min-h-11 grid-cols-[1fr_auto_1fr] items-center gap-2 text-[12px] font-semibold text-foreground/55 md:text-[13px]"
 		>
-			{#if canGoBack}
+			{#if canGoBack || reviewing}
 				<button
 					type="button"
 					onclick={goBack}
@@ -122,7 +154,7 @@
 		</div>
 	</div>
 
-	{#if instruction}
+	{#if instruction && !reviewing}
 		<p class="mb-3 text-[13px] leading-snug font-medium text-foreground/60 md:mb-4 md:text-[14px]">
 			{instruction}
 		</p>
@@ -131,9 +163,22 @@
 	<div
 		class="rounded-2xl border border-border bg-[#fdfcf9] p-4 shadow-[0_10px_30px_rgba(43,42,78,0.05)] md:p-7"
 	>
-		{@render children()}
+		{#if !reviewing}
+			{@render children()}
+			{#if step >= total && canSkipFinalAnswer}
+				<button
+					type="button"
+					onclick={skipLastAnswer}
+					class="mt-3 min-h-11 rounded-lg px-3 text-sm font-medium text-navy underline underline-offset-2 hover:bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy"
+				>
+					Пропустить
+				</button>
+			{/if}
+		{/if}
 
-		{#if step >= total}
+		{@render notice?.()}
+
+		{#if reviewing}
 			<div
 				class="sticky bottom-0 z-10 -mx-4 mt-4 -mb-4 flex rounded-b-2xl border-t border-border bg-[#fdfcf9] px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:mt-6 md:mb-0 md:rounded-none md:border-0 md:bg-transparent md:p-0"
 				data-questionnaire-submit
@@ -141,7 +186,7 @@
 				<Button
 					type="button"
 					onclick={submitResult}
-					disabled={!canGoNext}
+					onkeydown={preventRepeatedActivation}
 					class="flex-1 justify-center"
 				>
 					{nextLabel}

@@ -16,6 +16,7 @@
 		target?: string;
 		rel?: string;
 		onclick?: (event: MouseEvent) => void;
+		onkeydown?: (event: KeyboardEvent) => void;
 		disabled?: boolean;
 		type?: 'button' | 'submit' | 'reset';
 	} = $props();

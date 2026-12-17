@@ -5,7 +5,6 @@
 	import AssessmentQuestion from '#lib/components/questionnaire/AssessmentQuestion.svelte';
 	import AssessmentResult from '#lib/components/questionnaire/AssessmentResult.svelte';
 	import AssessmentWizard from '#lib/components/questionnaire/AssessmentWizard.svelte';
-	import Button from '#lib/components/ui/Button.svelte';
 	import {
 		loadAssessmentState,
 		saveAssessmentState
@@ -134,15 +133,8 @@
 				severity="Средний балл без диагностической категории"
 				tone="neutral"
 				recommendation="Чем выше балл, тем сильнее выражена привычка откладывать дела. Пороговых значений у шкалы нет, поэтому результат удобнее всего сравнивать с вашими же повторными замерами. Для ориентира: в исследованиях авторов средний балл взрослых и студентов составлял примерно 2,9–3,4."
-			>
-				{#snippet actions()}<Button
-						type="button"
-						variant="secondary"
-						onclick={reset}
-						class="bg-primary text-primary-foreground outline-none hover:bg-primary-light"
-						>Пройти заново</Button
-					>{/snippet}
-			</AssessmentResult>
+				onrestart={reset}
+			/>
 		</div>
 	{/if}
 </AssessmentPage>

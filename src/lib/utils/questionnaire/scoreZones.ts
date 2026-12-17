@@ -10,7 +10,6 @@ const palette = {
 } as const;
 
 export type ScoreZone = { from: number; label: string; tone: keyof typeof palette };
-export type ScoreZoneGroup = { name: string; zones: readonly ScoreZone[] };
 
 export const formatZoneNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 

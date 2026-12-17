@@ -9,7 +9,6 @@
 		type ResultTone
 	} from '#lib/components/questionnaire/AssessmentResult.svelte';
 	import AssessmentWizard from '#lib/components/questionnaire/AssessmentWizard.svelte';
-	import Button from '#lib/components/ui/Button.svelte';
 	import {
 		loadAssessmentState,
 		saveAssessmentState
@@ -187,7 +186,7 @@
 			{canGoNext}
 			onback={back}
 			onnext={next}
-			nextLabel={currentStep === questions.length - 1 ? 'Посмотреть результат' : 'Далее'}
+			nextLabel={currentStep === questions.length - 1 ? 'Показать результат' : 'Далее'}
 		>
 			<AssessmentQuestion
 				id={currentQuestion.id}
@@ -209,15 +208,8 @@
 				tone={totalResult.tone}
 				recommendation={totalResult.recommendation}
 				{subscales}
-			>
-				{#snippet actions()}<Button
-						type="button"
-						variant="secondary"
-						onclick={reset}
-						class="bg-primary text-primary-foreground outline-none hover:bg-primary-light"
-						>Пройти заново</Button
-					>{/snippet}
-			</AssessmentResult>
+				onrestart={reset}
+			/>
 		</div>
 	{/if}
 </AssessmentPage>

@@ -5,7 +5,6 @@
 	import AssessmentQuestion from '#lib/components/questionnaire/AssessmentQuestion.svelte';
 	import AssessmentResult from '#lib/components/questionnaire/AssessmentResult.svelte';
 	import AssessmentWizard from '#lib/components/questionnaire/AssessmentWizard.svelte';
-	import Button from '#lib/components/ui/Button.svelte';
 	import { mzq15Questions, scoreMzq15 } from '#lib/data/questionnaires/mzq15.js';
 	import { loadAssessmentState, saveAssessmentState } from '#lib/utils/questionnaire/assessmentState.js';
 
@@ -115,15 +114,8 @@
 				subscales={result.subscales.map((subscale) => ({ ...subscale, min: 1 }))}
 				recommendation="Более высокий балл означает большее согласие с утверждениями о трудностях ментализации. Подшкалы описывают разные аспекты переживаний: саморефлексию, осознавание эмоций, режим психической эквивалентности и регуляцию аффекта. Это не диагноз и не нормативная оценка уровня ментализации."
 				note={`Сумма ответов: ${result.total} из 75 (минимум 15). Здесь использован прямой средний балл согласия; в исходной статье направление итогового показателя обратное. Русскоязычный согласованный перевод пока не прошёл отдельную психометрическую валидацию; клинические пороги не применяются.`}
-			>
-				{#snippet actions()}<Button
-					type="button"
-					variant="secondary"
-					onclick={reset}
-					class="bg-primary text-primary-foreground outline-none hover:bg-primary-light"
-					>Пройти заново</Button
-				>{/snippet}
-			</AssessmentResult>
+				onrestart={reset}
+			/>
 		</div>
 	{/if}
 </AssessmentPage>
