@@ -18,12 +18,43 @@ describe('draw existing score zones', () => {
 		expect(zoneGradients(3.0, 5, bat).track).toContain('50.5%');
 	});
 
-	it('ends at the attained colour, not at unvisited colours', () => {
+	it('keeps the active colour at the tip and never includes an unreached colour', () => {
 		expect(zoneGradients(2.4, 5, bat).fill).toBe('#547753');
-		expect(zoneGradients(3, 5, bat).fill).toBe(
-			'linear-gradient(to right, #547753 0%, #a65e41 100%)'
-		);
-		expect(zoneGradients(3.02, 5, bat).fill).toMatch(/#a54d44 100%/);
+		const middle = zoneGradients(3, 5, bat);
+		expect(middle.fill).toMatch(/#b46827 100%\)$/);
+		expect(middle.fill).not.toContain('#a54d44');
+		expect(zoneGradients(3.02, 5, bat).fill).toMatch(/#a54d44 100%\)$/);
+	});
+
+	it('anchors both ramps to the actual cutoffs instead of the length of the fill', () => {
+		for (const value of [3.0, 3.02, 4.0, 5.0]) {
+			const { width, fill } = zoneGradients(value, 5, bat);
+			const stops = [...fill.matchAll(/([0-9.]+)%/g)].map(
+				(match) => (Number(match[1]) * width) / 100
+			);
+			expect(stops.at(0)).toBe(0);
+			expect(stops[1]).toBeCloseTo(36);
+			expect(stops[2]).toBeCloseTo(38.5);
+			if (value >= 3.02) {
+				expect(stops[3]).toBeCloseTo(46.75);
+				expect(stops[4]).toBeCloseTo(49.25);
+			}
+			expect(stops.at(-1)).toBeCloseTo(width);
+		}
+	});
+
+	it('traverses a protective scale red → amber → green in threshold order', () => {
+		const reverse = [
+			{ from: 6, label: 'lower', tone: 'red' },
+			{ from: 13, label: 'middle', tone: 'yellow' },
+			{ from: 24, label: 'higher', tone: 'green' }
+		] satisfies ScoreZone[];
+		expect(zoneGradients(12, 30, reverse).fill).toBe('#a54d44');
+		const middle = zoneGradients(20, 30, reverse).fill;
+		expect(middle).toMatch(/#a54d44 0%.*#987225 100%/);
+		expect(middle).not.toContain('#547753');
+		const high = zoneGradients(24, 30, reverse).fill;
+		expect(high).toMatch(/#a54d44 0%.*#987225.*#547753 100%/);
 	});
 
 	it('does not force a new hue for additional levels or a green-to-red gradient on a neutral scale', () => {
