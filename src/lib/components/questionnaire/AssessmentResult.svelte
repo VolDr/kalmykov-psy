@@ -24,6 +24,7 @@
 		note?: string;
 		thresholds?: number[];
 		subscales?: ResultSubscale[];
+		copyNotice?: { title: string; text: string; linkLabel: string; href: string };
 		actions?: Snippet;
 	};
 
@@ -38,6 +39,7 @@
 		note,
 		thresholds = [],
 		subscales = [],
+		copyNotice,
 		actions
 	}: Props = $props();
 
@@ -70,8 +72,12 @@
 		questionnaireUrl.search = '';
 		questionnaireUrl.hash = '';
 
+		const noticePrefix = copyNotice
+			? `${copyNotice.title}\n${copyNotice.text} ${copyNotice.linkLabel}: ${new URL(copyNotice.href, questionnaireUrl).toString()}\n\n`
+			: '';
+
 		await navigator.clipboard.writeText(
-			`${copyText}\n\nПройти опросник: ${questionnaireUrl.toString()}`
+			`${noticePrefix}${copyText}\n\nПройти опросник: ${questionnaireUrl.toString()}`
 		);
 
 		// Re-arm the confirmation even when the button is clicked again before it resets.

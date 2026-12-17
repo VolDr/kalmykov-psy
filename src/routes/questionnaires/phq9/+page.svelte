@@ -78,6 +78,12 @@
 	const isImpactQuestion = $derived(currentQuestion.id === 'impact');
 	const canGoNext = $derived(isImpactQuestion || answers[currentQuestion.id] !== undefined);
 	const hasSafetySignal = $derived((answers.q9 ?? 0) > 0);
+	const safetyNotice = {
+		title: 'Ответ на пункт 9 требует отдельного внимания',
+		text: 'Мысли о смерти или о том, чтобы причинить себе боль, важнее итоговой суммы баллов. Обсудите их со специалистом или человеком, которому доверяете. Если вам сейчас небезопасно,',
+		linkLabel: 'откройте контакты срочной помощи',
+		href: '/sos'
+	};
 	const result = $derived.by((): { severity: string; tone: ResultTone; recommendation: string } => {
 		if (score <= 4)
 			return {
@@ -197,8 +203,23 @@
 		</AssessmentWizard>
 	{:else}
 		<div bind:this={resultSection}>
+			{#if hasSafetySignal}
+				<div
+					class="mb-4 rounded-xl bg-red-50 px-4 py-3 text-[14px] leading-relaxed text-red-900 md:px-5 md:py-4 md:text-[15px]"
+					role="alert"
+				>
+					<p class="font-semibold">{safetyNotice.title}</p>
+					<p class="mt-1">
+						{safetyNotice.text}
+						<a href={safetyNotice.href} class="font-semibold underline underline-offset-4"
+							>{safetyNotice.linkLabel}</a
+						>.
+					</p>
+				</div>
+			{/if}
 			<AssessmentResult
 				value={score}
+				copyNotice={hasSafetySignal ? safetyNotice : undefined}
 				max={27}
 				thresholds={[5, 10, 15, 20]}
 				severity={result.severity}
@@ -214,22 +235,6 @@
 						>Пройти заново</Button
 					>{/snippet}
 			</AssessmentResult>
-			{#if hasSafetySignal}
-				<div
-					class="mt-4 rounded-xl bg-red-50 px-4 py-3 text-[14px] leading-relaxed text-red-900 md:px-5 md:py-4 md:text-[15px]"
-					role="alert"
-				>
-					<p class="font-semibold">Ответ на пункт 9 требует отдельного внимания</p>
-					<p class="mt-1">
-						Мысли о смерти или о том, чтобы причинить себе боль, важнее итоговой суммы баллов.
-						Обсудите их со специалистом или человеком, которому доверяете. Если вам сейчас
-						небезопасно,
-						<a href="/sos" class="font-semibold underline underline-offset-4"
-							>откройте контакты срочной помощи</a
-						>.
-					</p>
-				</div>
-			{/if}
 		</div>
 	{/if}
 </AssessmentPage>
