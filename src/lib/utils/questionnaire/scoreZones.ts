@@ -20,10 +20,14 @@ export function scoreZonesFromRanges(
 	return ranges.map(({ min, severity, color }) => ({ from: min, label: severity, tone: color }));
 }
 
-export function zoneGradients(value: number, max: number, zones: readonly ScoreZone[]) {
+export function scoreZoneAppearance(
+	value: number,
+	max: number,
+	zones: readonly ScoreZone[],
+	tone: ScoreZone['tone']
+) {
 	const min = zones[0].from;
 	const width = scoreBarPosition(value, min, max);
-	const active = zones.reduce((index, zone, i) => (value >= zone.from ? i : index), 0);
 	const cutoffs = [...zones.map(({ from }) => scoreBarPosition(from, min, max)), 100];
 
 	const track = zones.map(({ tone }, i) => {
@@ -35,28 +39,9 @@ export function zoneGradients(value: number, max: number, zones: readonly ScoreZ
 		return `${neutralEnd} ${cutoffs[i]}% ${cutoffs[i + 1]}%`;
 	});
 
-	const first = palette[zones[0].tone].fill;
-	const stops = [`${first} 0%`];
-	let current = first;
-	for (let i = 1; i <= active; i += 1) {
-		const { tone } = zones[i];
-		const next = zones[i - 1].tone === tone && tone === 'red' ? '#94433f' : palette[tone].fill;
-		if (current === next) continue;
-
-		// Blend just before a reached boundary, in coordinates of the whole scale.
-		// Leave a little of the attained colour visible even at the exact cutoff.
-		const span = cutoffs[i] - cutoffs[i - 1];
-		const end = cutoffs[i] - Math.min(1.25, span * 0.125);
-		const start = end - Math.min(2.5, span * 0.25);
-
-		// The CSS gradient is painted on the filled portion, not the whole track.
-		stops.push(`${current} ${(start / width) * 100}%`, `${next} ${(end / width) * 100}%`);
-		current = next;
-	}
-	const fill =
-		stops.length === 1
-			? current
-			: `linear-gradient(to right, ${[...stops, `${current} 100%`].join(', ')})`;
-
-	return { width, active, track: `linear-gradient(to right, ${track.join(', ')})`, fill };
+	return {
+		width,
+		track: `linear-gradient(to right, ${track.join(', ')})`,
+		fill: palette[tone].fill
+	};
 }

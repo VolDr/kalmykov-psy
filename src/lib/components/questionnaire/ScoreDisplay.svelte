@@ -103,6 +103,7 @@
 				<ScoreZoneBar
 					value={averageScore ?? score}
 					max={averageScore !== undefined ? maxAverageScore : maxScore}
+					tone={interpretation.color}
 					{zones}
 				/>
 				<p class="mt-1 text-[13px] leading-snug text-foreground/75">
@@ -191,6 +192,7 @@
 									max={subscale.displayMethod === 'sum'
 										? (subscale.maxScore ?? maxScore)
 										: maxAverageScore}
+									tone={subscale.interpretation.color}
 									zones={bands}
 								/>
 							{:else}

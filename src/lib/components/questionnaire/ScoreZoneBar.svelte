@@ -1,7 +1,7 @@
 <script lang="ts">
 	import {
 		formatZoneNumber,
-		zoneGradients,
+		scoreZoneAppearance,
 		type ScoreZone
 	} from '#lib/utils/questionnaire/scoreZones.js';
 
@@ -9,14 +9,16 @@
 		value,
 		max,
 		zones,
+		tone,
 		showEndpoints = true
 	}: {
 		value: number;
 		max: number;
 		zones: readonly ScoreZone[];
+		tone: ScoreZone['tone'];
 		showEndpoints?: boolean;
 	} = $props();
-	const chart = $derived(zoneGradients(value, max, zones));
+	const chart = $derived(scoreZoneAppearance(value, max, zones, tone));
 	const format = (number: number) => formatZoneNumber.format(number);
 	const accessibleLabel = $derived(
 		`Шкала от ${format(zones[0].from)} до ${format(max)}. Балл: ${format(value)}. Границы зон: ${zones
@@ -36,7 +38,7 @@
 		<div
 			class="h-full rounded-full motion-safe:transition-[width] motion-safe:duration-500"
 			style:width={`${chart.width}%`}
-			style:background={chart.fill}
+			style:background-color={chart.fill}
 			data-zone-fill
 		></div>
 	</div>

@@ -121,7 +121,7 @@
 	showEndpoints = true
 )}
 	{#if bands.length > 1}
-		<ScoreZoneBar value={barValue} max={barMax} zones={bands} {showEndpoints} />
+		<ScoreZoneBar value={barValue} max={barMax} zones={bands} tone={barTone} {showEndpoints} />
 	{:else}
 		<div class={`w-full overflow-hidden rounded-full bg-[#e4dccb] ${heightClass}`}>
 			<div
