@@ -44,9 +44,6 @@ export async function GET() {
 		<loc>${baseUrl}/info</loc>
 	</url>
 	<url>
-		<loc>${baseUrl}/articles</loc>
-	</url>
-	<url>
 		<loc>${baseUrl}/for-doctors</loc>
 	</url>
 	<url>
