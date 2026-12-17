@@ -489,7 +489,11 @@
 					</div>
 				{/if}
 
-				<div bind:this={questionPanel} class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm md:rounded-2xl md:p-8">
+				<div
+					bind:this={questionPanel}
+					data-final-question={nextQuestionIndex >= questionSteps.length ? '' : undefined}
+					class="group/question rounded-xl border border-gray-100 bg-white p-4 shadow-sm md:rounded-2xl md:p-8"
+				>
 					<QuestionRenderer
 						question={currentQuestion}
 						value={state.answers[currentQuestion.id]}

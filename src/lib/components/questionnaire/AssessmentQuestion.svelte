@@ -77,7 +77,7 @@
 				style:background-color={value === option.value ? 'var(--primary)' : undefined}
 			>
 				<span
-					class={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-[border-color,box-shadow] duration-200 ${
+					class={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-[border-color,box-shadow] duration-200 group-data-[final-question]/question:hidden ${
 						value === option.value ? 'border-primary-foreground' : 'border-foreground/35'
 					}`}
 					aria-hidden="true"

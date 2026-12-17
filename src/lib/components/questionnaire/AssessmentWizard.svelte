@@ -87,7 +87,8 @@
 
 <section
 	bind:this={section}
-	class="flex scroll-mt-[72px] flex-col pt-0 pb-4 md:scroll-mt-[96px] md:pt-0 md:pb-6"
+	class="group/question flex scroll-mt-[72px] flex-col pt-0 pb-4 md:scroll-mt-[96px] md:pt-0 md:pb-6"
+	data-final-question={step >= total ? '' : undefined}
 	aria-label={`${stepLabel} ${step} из ${total}`}
 >
 	<div class="mb-3 md:mb-5">
