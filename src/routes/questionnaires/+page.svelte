@@ -81,17 +81,17 @@
 
 	const topics: Topic[] = [
 		{
-			id: 'stress',
-			title: 'Стресс и кризис',
-			description: 'Воспринимаемый стресс, восстановление после трудностей и жизнестойкость.',
-			icon: 'icon-[lucide--heart-pulse]'
-		},
-		{
 			id: 'burnout',
 			title: 'Выгорание',
 			description:
 				'Ощущение истощения, снижение мотивации и удовольствия от работы, трудности с восстановлением.',
 			icon: '/burnout.webp'
+		},
+		{
+			id: 'stress',
+			title: 'Стресс и кризис',
+			description: 'Воспринимаемый стресс, восстановление после трудностей и жизнестойкость.',
+			icon: '/stress.webp'
 		},
 		{
 			id: 'anxiety',
@@ -130,7 +130,7 @@
 			id: 'mentalization',
 			title: 'Ментализация',
 			description: 'Осознавание эмоций и понимание собственных переживаний.',
-			icon: 'icon-[lucide--brain]'
+			icon: '/mentalization.webp'
 		},
 		{
 			id: 'other',
