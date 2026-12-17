@@ -16,11 +16,27 @@
 		{details.title}
 	</h2>
 	<p class="mt-4 text-[15px] leading-[1.75] md:text-[16px]">{details.intro}</p>
+	{#if details.introLink}
+		<p class="mt-2 text-[15px] leading-[1.75] md:text-[16px]">
+			<a
+				href={details.introLink.href}
+				class="font-medium text-navy underline decoration-primary/60 underline-offset-4 hover:decoration-primary"
+				>{details.introLink.label}</a
+			>
+		</p>
+	{/if}
 
 	<div class="mt-7 space-y-7">
 		{#each details.sections as section (section.heading)}
 			<section>
-				<h3 class="text-[17px] leading-snug font-bold text-navy md:text-[19px]">
+				<h3
+					id={section.id}
+					tabindex={section.id ? -1 : undefined}
+					class={[
+						'text-[17px] leading-snug font-bold text-navy md:text-[19px]',
+						section.id && 'scroll-mt-24 md:scroll-mt-28'
+					]}
+				>
 					{section.heading}
 				</h3>
 				<!-- [текст](/questionnaires/…) — перекрёстные ссылки на другие опросники -->
