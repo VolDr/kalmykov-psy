@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { ScoreZone } from '#lib/utils/questionnaire/scoreZones.js';
 	import { onMount, tick } from 'svelte';
 	import { answersBefore } from '#lib/utils/questionnaire/answerInteraction.js';
 	import AssessmentPage from './AssessmentPage.svelte';
@@ -14,6 +15,13 @@
 	let { id }: { id: StressScaleId } = $props();
 	const scale = $derived(stressScales[id]);
 	const form = $derived(stressForms[id]);
+	// 10 and 17 are inclusive ends of the existing integer score levels.
+	const hardinessZones = [
+		{ from: 0, label: 'Низкая жизнестойкость (скрининг)', tone: 'neutral' },
+		{ from: 11, label: 'Сниженная жизнестойкость (скрининг)', tone: 'neutral' },
+		{ from: 18, label: 'Выше порога сниженной жизнестойкости', tone: 'neutral' }
+	] as const satisfies readonly ScoreZone[];
+
 	const seo = {
 	'pss10': {
 		'title': 'Тест на воспринимаемый стресс онлайн — PSS-10',
@@ -98,7 +106,7 @@
 		</AssessmentWizard>
 	{:else}
 		<div bind:this={resultSection}>
-			<AssessmentResult title={scale.title + ' — результат'} value={result.total} min={scale.numbers.length * scale.min} max={result.max} severity={result.severity} tone="neutral" subscales={result.subscales} recommendation={scale.recommendation} note={scale.note}>
+			<AssessmentResult title={scale.title + ' — результат'} value={result.total} min={scale.numbers.length * scale.min} max={result.max} severity={result.severity} tone="neutral" zones={id === 'hardiness12' ? hardinessZones : []} subscales={result.subscales} recommendation={scale.recommendation} note={scale.note}>
 				{#snippet actions()}<Button type="button" variant="secondary" onclick={reset}>Пройти заново</Button>{/snippet}
 			</AssessmentResult>
 		</div>

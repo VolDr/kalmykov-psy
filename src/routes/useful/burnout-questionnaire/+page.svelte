@@ -47,6 +47,7 @@
 	<Questionnaire
 		config={bat23Config}
 		minAverageScore={1}
+		showScoreZones
 		showEmailStep={false}
 		title="Опросник на уровень выгорания"
 		oncomplete={handleComplete}

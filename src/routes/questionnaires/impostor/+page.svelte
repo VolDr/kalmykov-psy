@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { ScoreZone } from '#lib/utils/questionnaire/scoreZones.js';
 	import { tick } from 'svelte';
 	import { answersBefore } from '#lib/utils/questionnaire/answerInteraction.js';
 	import AssessmentPage from '#lib/components/questionnaire/AssessmentPage.svelte';
@@ -108,31 +109,37 @@
 			description: group.description
 		}))
 	);
+	const zones = [
+		{ from: 25, label: 'Низкий уровень феномена самозванца', tone: 'green' },
+		{ from: 52, label: 'Умеренно низкий уровень феномена самозванца', tone: 'yellow' },
+		{ from: 69, label: 'Умеренно высокий уровень феномена самозванца', tone: 'orange' },
+		{ from: 86, label: 'Высокий уровень феномена самозванца', tone: 'red' }
+	] as const satisfies readonly ScoreZone[];
 	const result = $derived.by((): { severity: string; tone: ResultTone; recommendation: string } => {
 		if (score <= 51)
 			return {
-				severity: 'Низкий уровень феномена самозванца',
-				tone: 'green',
+				severity: zones[0].label,
+				tone: zones[0].tone,
 				recommendation:
 					'Переживания, характерные для феномена самозванца, выражены слабо: скорее всего, вы считаете свои успехи заслуженными. Это не исключает отдельных ситуаций, в которых сомнения всё же появляются.'
 			};
 		if (score <= 68)
 			return {
-				severity: 'Умеренно низкий уровень феномена самозванца',
-				tone: 'yellow',
+				severity: zones[1].label,
+				tone: zones[1].tone,
 				recommendation:
 					'Переживания самозванца у вас есть, но выражены ниже среднего. Посмотрите на шкалы ниже: они покажут, какие стороны выражены сильнее остальных.'
 			};
 		if (score <= 85)
 			return {
-				severity: 'Умеренно высокий уровень феномена самозванца',
-				tone: 'orange',
+				severity: zones[2].label,
+				tone: zones[2].tone,
 				recommendation:
 					'Переживания самозванца выражены выше среднего: сомнения в заслуженности успеха, страх оценки или перестраховка в работе, вероятно, заметны в вашей жизни. Шкалы ниже помогут понять, что именно преобладает.'
 			};
 		return {
-			severity: 'Высокий уровень феномена самозванца',
-			tone: 'red',
+			severity: zones[3].label,
+			tone: zones[3].tone,
 			recommendation:
 				'Переживания самозванца выражены сильно: в исследовании автора шкалы такой результат был примерно у каждого седьмого участника. Если эти переживания мешают работе, учёбе или самочувствию, это повод обсудить их со специалистом. Результат не является диагнозом.'
 		};
@@ -212,7 +219,7 @@
 				value={score}
 				min={questions.length}
 				max={125}
-				thresholds={[52, 69, 86]}
+				{zones}
 				severity={result.severity}
 				tone={result.tone}
 				recommendation={result.recommendation}

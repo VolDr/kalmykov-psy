@@ -4,6 +4,9 @@
   цветовая палитра в тон сайта. Логика/пропсы (subscales, averageScore, color) не изменены.
 -->
 <script lang="ts">
+	import ScoreZoneBar from './ScoreZoneBar.svelte';
+	import ScoreZoneDetails from './ScoreZoneDetails.svelte';
+	import type { ScoreZone } from '#lib/utils/questionnaire/scoreZones.js';
 	import type { Snippet } from 'svelte';
 	import MarkdownLink from '#lib/components/MarkdownLink.svelte';
 	import type { ScoringInterpretation } from '#lib/data/questionnaires/types.js';
@@ -19,6 +22,8 @@
 		minAverageScore?: number;
 		maxAverageScore?: number;
 		subscales?: SubscaleResult[];
+		zones?: readonly ScoreZone[];
+		subscaleZones?: Record<string, readonly ScoreZone[]>;
 		beforeRecommendations?: Snippet;
 	};
 
@@ -30,6 +35,8 @@
 		maxAverageScore = 5,
 		averageScore,
 		subscales,
+		zones = [],
+		subscaleZones = {},
 		beforeRecommendations
 	}: Props = $props();
 
@@ -68,6 +75,13 @@
 			? averagePosition(averageScore)
 			: Math.min(100, Math.round((score / maxScore) * 100))
 	);
+	const zoneDetails = $derived([
+		...(zones.length > 1 ? [{ name: 'Общий показатель', zones }] : []),
+		...(subscales ?? []).flatMap((scale) => {
+			const bands = subscaleZones[scale.id];
+			return bands && bands.length > 1 ? [{ name: scale.name, zones: bands }] : [];
+		})
+	]);
 </script>
 
 {#snippet averageEndpoints()}
@@ -85,14 +99,25 @@
 		</div>
 
 		<div class="mb-5">
-			<div class="h-2.5 w-full overflow-hidden rounded-full bg-[#e4dccb]">
-				<div
-					class="h-full rounded-full transition-[width] duration-500"
-					style="width: {mainPercent}%; background: {getMeter(interpretation.color)};"
-				></div>
-			</div>
-			{#if averageScore !== undefined && minAverageScore !== undefined}
-				{@render averageEndpoints()}
+			{#if zones.length > 1}
+				<ScoreZoneBar
+					value={averageScore ?? score}
+					max={averageScore !== undefined ? maxAverageScore : maxScore}
+					{zones}
+				/>
+				<p class="mt-1 text-[13px] leading-snug text-foreground/75">
+					Верхняя полоска делит шкалу на зоны. Нижняя показывает, где ваш балл.
+				</p>
+			{:else}
+				<div class="h-2.5 w-full overflow-hidden rounded-full bg-[#e4dccb]">
+					<div
+						class="h-full rounded-full transition-[width] duration-500"
+						style="width: {mainPercent}%; background: {getMeter(interpretation.color)};"
+					></div>
+				</div>
+				{#if averageScore !== undefined && minAverageScore !== undefined}
+					{@render averageEndpoints()}
+				{/if}
 			{/if}
 		</div>
 
@@ -127,6 +152,7 @@
 
 			<div class="space-y-4 md:space-y-5">
 				{#each subscales as subscale}
+					{@const bands = subscaleZones[subscale.id]}
 					{@const subText = getText(subscale.interpretation.color)}
 					{@const subPercent =
 						subscale.displayMethod === 'sum'
@@ -159,14 +185,26 @@
 						</div>
 
 						<div class="mb-3">
-							<div class="h-2 w-full overflow-hidden rounded-full bg-[#e4dccb]">
-								<div
-									class="h-full rounded-full"
-									style="width: {subPercent}%; background: {getMeter(subscale.interpretation.color)};"
-								></div>
-							</div>
-							{#if subscale.displayMethod !== 'sum' && minAverageScore !== undefined}
-								{@render averageEndpoints()}
+							{#if bands && bands.length > 1}
+								<ScoreZoneBar
+									value={subscale.displayMethod === 'sum' ? subscale.score : subscale.averageScore}
+									max={subscale.displayMethod === 'sum'
+										? (subscale.maxScore ?? maxScore)
+										: maxAverageScore}
+									zones={bands}
+								/>
+							{:else}
+								<div class="h-2 w-full overflow-hidden rounded-full bg-[#e4dccb]">
+									<div
+										class="h-full rounded-full"
+										style="width: {subPercent}%; background: {getMeter(
+											subscale.interpretation.color
+										)};"
+									></div>
+								</div>
+								{#if subscale.displayMethod !== 'sum' && minAverageScore !== undefined}
+									{@render averageEndpoints()}
+								{/if}
 							{/if}
 						</div>
 
@@ -180,6 +218,8 @@
 			</div>
 		</section>
 	{/if}
+
+	<ScoreZoneDetails scales={zoneDetails} />
 
 	{#if beforeRecommendations}
 		{@render beforeRecommendations()}

@@ -17,6 +17,7 @@
 		evaluateWarnings,
 		shouldDisplayQuestion
 	} from '#lib/utils/questionnaire/scoringEngine.js';
+	import { scoreZonesFromRanges } from '#lib/utils/questionnaire/scoreZones.js';
 	import { formatResultsForClipboard } from '#lib/utils/questionnaire/formatResults.js';
 	import Button from '../ui/Button.svelte';
 	import ButtonSvg from '../ui/ButtonSvg.svelte';
@@ -25,6 +26,7 @@
 	type Props = {
 		config: QuestionnaireConfig;
 		minAverageScore?: number;
+		showScoreZones?: boolean;
 		showEmailStep?: boolean;
 		title?: string;
 		/** Опросник дошёл до результатов — страница может отправить своё событие */
@@ -42,6 +44,7 @@
 	let {
 		config,
 		minAverageScore,
+		showScoreZones = false,
 		showEmailStep = true,
 		title,
 		oncomplete,
@@ -187,6 +190,22 @@
 	});
 
 	let currentScore = $derived(calculateScore(state.answers, config));
+	const scoreZones = $derived(
+		showScoreZones ? scoreZonesFromRanges(config.scoring.interpretation) : []
+	);
+	const subscaleZones = $derived.by(() => {
+		if (!showScoreZones) return {};
+		return Object.fromEntries(
+			(config.scoring.subscales ?? []).map((scale) => [
+				scale.id,
+				scoreZonesFromRanges(
+					scale.alternativeInterpretation && scale.interpretationCondition?.(state.answers)
+						? scale.alternativeInterpretation
+						: scale.interpretation
+				)
+			])
+		);
+	});
 	let activeWarnings = $derived(evaluateWarnings(state.answers, config));
 	let canGoBack = $derived(state.currentStep > initialStep);
 
@@ -526,6 +545,8 @@
 				{minAverageScore}
 				maxAverageScore={config.scoring.maxAverageScore}
 				subscales={currentScore.subscales}
+				zones={scoreZones}
+				{subscaleZones}
 				beforeRecommendations={undefined}
 			/>
 

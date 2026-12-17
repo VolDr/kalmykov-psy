@@ -2,6 +2,9 @@
 	import { tick, type Snippet } from 'svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import { scoreBarPosition } from '#lib/utils/questionnaire/scoreBarPosition.js';
+	import ScoreZoneBar from './ScoreZoneBar.svelte';
+	import ScoreZoneDetails from './ScoreZoneDetails.svelte';
+	import type { ScoreZone } from '#lib/utils/questionnaire/scoreZones.js';
 
 	export type ResultTone = 'neutral' | 'green' | 'yellow' | 'orange' | 'red';
 	export type ResultSubscale = {
@@ -12,7 +15,7 @@
 		severity?: string;
 		tone: ResultTone;
 		description?: string;
-		thresholds?: number[];
+		zones?: readonly ScoreZone[];
 	};
 
 	type Props = {
@@ -25,8 +28,7 @@
 		tone: ResultTone;
 		recommendation: string;
 		note?: string;
-		thresholds?: number[];
-		zoneScale?: { min: number };
+		zones?: readonly ScoreZone[];
 		subscales?: ResultSubscale[];
 		copyNotice?: { title: string; text: string; linkLabel: string; href: string };
 		actions?: Snippet;
@@ -42,8 +44,7 @@
 		tone,
 		recommendation,
 		note,
-		thresholds = [],
-		zoneScale,
+		zones = [],
 		subscales = [],
 		copyNotice,
 		actions
@@ -57,7 +58,12 @@
 		red: { text: 'text-[#a64235]', bar: 'oklch(0.58 0.16 30)' }
 	} as const;
 
-	const scaleNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+	const zoneDetails = $derived([
+		...(zones.length > 1 ? [{ name: 'Общий балл', zones }] : []),
+		...subscales.flatMap((scale) =>
+			scale.zones && scale.zones.length > 1 ? [{ name: scale.name, zones: scale.zones }] : []
+		)
+	]);
 
 	const copyText = $derived.by(() => {
 		const lines = [title, `${value.toFixed(decimals)} / ${max.toFixed(decimals)}`, severity];
@@ -110,38 +116,25 @@
 	barMin: number,
 	barMax: number,
 	barTone: ResultTone,
-	marks: number[],
-	heightClass: string
+	bands: readonly ScoreZone[],
+	heightClass: string,
+	showEndpoints = true
 )}
-	{@const rangeMin = zoneScale?.min ?? barMin}
-	<div
-		class={`relative w-full ${heightClass}`}
-		role={zoneScale ? 'img' : undefined}
-		aria-label={zoneScale && marks.length === 2
-			? `Шкала от ${rangeMin} до ${barMax}. Оранжевая зона начинается с ${scaleNumber.format(marks[0])}, красная с ${scaleNumber.format(marks[1])}.`
-			: undefined}
-	>
-		<div class="h-full w-full overflow-hidden rounded-full bg-[#e4dccb]">
+	{#if bands.length > 1}
+		<ScoreZoneBar value={barValue} max={barMax} zones={bands} {showEndpoints} />
+	{:else}
+		<div class={`w-full overflow-hidden rounded-full bg-[#e4dccb] ${heightClass}`}>
 			<div
 				class="h-full rounded-full transition-[width] duration-500 ease-out-quart"
-				style={`width: ${scoreBarPosition(barValue, rangeMin, barMax)}%; background: ${colors[barTone].bar};`}
+				style={`width: ${scoreBarPosition(barValue, barMin, barMax)}%; background: ${colors[barTone].bar};`}
 			></div>
 		</div>
-		{#each marks as mark (mark)}
-			<span
-				class={zoneScale
-					? 'pointer-events-none absolute -inset-y-0.5 w-px -translate-x-1/2 rounded-full bg-navy/65'
-					: 'pointer-events-none absolute -top-1 -bottom-1 w-0.5 -translate-x-1/2 rounded-full bg-navy/70'}
-				style={`left: ${scoreBarPosition(mark, rangeMin, barMax)}%;`}
-				aria-hidden="true"
-			></span>
-		{/each}
-	</div>
-	{#if rangeMin > 0 && !zoneScale}
-		<div class="mt-1 flex justify-between text-xs text-foreground/65">
-			<span>{rangeMin}</span>
-			<span>{barMax}</span>
-		</div>
+		{#if barMin > 0}
+			<div class="mt-1 flex justify-between text-xs text-foreground/65">
+				<span>{barMin}</span>
+				<span>{barMax}</span>
+			</div>
+		{/if}
 	{/if}
 {/snippet}
 
@@ -154,14 +147,10 @@
 
 	<div class="rounded-[22px] bg-card p-6 sm:p-8">
 		<div class="mb-4">
-			{@render scaleBar(value, min, max, tone, thresholds, 'h-2.5')}
-			{#if zoneScale}
-				<div aria-hidden="true" class="mt-1 flex justify-between text-xs text-foreground/65">
-					<span>{zoneScale.min}</span>
-					<span>{max}</span>
-				</div>
+			{@render scaleBar(value, min, max, tone, zones, 'h-2.5')}
+			{#if zoneDetails.length > 0}
 				<p class="mt-1 text-[13px] leading-snug text-foreground/75">
-					Первая отметка — начало оранжевой зоны, вторая — красной. У каждой шкалы свои границы.
+					Верхняя полоска делит шкалу на зоны. Нижняя показывает, где ваш балл.
 				</p>
 			{/if}
 		</div>
@@ -202,8 +191,9 @@
 								subscale.min ?? 0,
 								subscale.max,
 								subscale.tone,
-								subscale.thresholds ?? [],
-								'h-2'
+								subscale.zones ?? [],
+								'h-2',
+								false
 							)}
 						</div>
 						{#if subscale.description}
@@ -216,6 +206,8 @@
 			</div>
 		</div>
 	{/if}
+
+	<ScoreZoneDetails scales={zoneDetails} />
 
 	<div>
 		<h3 class="mb-3 font-caveat text-[28px] font-bold text-navy md:text-[32px]">

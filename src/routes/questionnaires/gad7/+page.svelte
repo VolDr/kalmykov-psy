@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { ScoreZone } from '#lib/utils/questionnaire/scoreZones.js';
 	import { tick } from 'svelte';
 	import { answersBefore } from '#lib/utils/questionnaire/answerInteraction.js';
 	import AssessmentPage from '#lib/components/questionnaire/AssessmentPage.svelte';
@@ -48,31 +49,37 @@
 	const score = $derived(questions.reduce((sum, question) => sum + (answers[question.id] ?? 0), 0));
 	const currentQuestion = $derived(questions[currentStep]);
 	const canGoNext = $derived(answers[currentQuestion.id] !== undefined);
+	const zones = [
+		{ from: 0, label: 'Минимальная тревожная симптоматика', tone: 'green' },
+		{ from: 5, label: 'Лёгкая тревожная симптоматика', tone: 'yellow' },
+		{ from: 10, label: 'Умеренная тревожная симптоматика', tone: 'orange' },
+		{ from: 15, label: 'Тяжёлая тревожная симптоматика', tone: 'red' }
+	] as const satisfies readonly ScoreZone[];
 	const result = $derived.by((): { severity: string; tone: ResultTone; recommendation: string } => {
 		if (score <= 4)
 			return {
-				severity: 'Минимальная тревожная симптоматика',
-				tone: 'green',
+				severity: zones[0].label,
+				tone: zones[0].tone,
 				recommendation:
 					'По ответам выраженные тревожные симптомы сейчас не обнаружены. Если самочувствие всё же беспокоит, ориентируйтесь на него, а не только на балл.'
 			};
 		if (score <= 9)
 			return {
-				severity: 'Лёгкая тревожная симптоматика',
-				tone: 'yellow',
+				severity: zones[1].label,
+				tone: zones[1].tone,
 				recommendation:
 					'Понаблюдайте, в каких ситуациях тревога усиливается и как влияет на сон, концентрацию и повседневную жизнь. При сохранении симптомов имеет смысл обсудить их со специалистом.'
 			};
 		if (score <= 14)
 			return {
-				severity: 'Умеренная тревожная симптоматика',
-				tone: 'orange',
+				severity: zones[2].label,
+				tone: zones[2].tone,
 				recommendation:
 					'Результат указывает на заметную выраженность тревожных симптомов. Порог 10 и выше используется для скрининга вероятного тревожного расстройства, но сам по себе не является диагнозом.'
 			};
 		return {
-			severity: 'Тяжёлая тревожная симптоматика',
-			tone: 'red',
+			severity: zones[3].label,
+			tone: zones[3].tone,
 			recommendation:
 				'Выраженность симптомов высокая. Рекомендуется обратиться к специалисту для клинической оценки и обсуждения подходящей помощи.'
 		};
@@ -150,7 +157,7 @@
 			<AssessmentResult
 				value={score}
 				max={21}
-				thresholds={[5, 10, 15]}
+				{zones}
 				severity={result.severity}
 				tone={result.tone}
 				recommendation={result.recommendation}

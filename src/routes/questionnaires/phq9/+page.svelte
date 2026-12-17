@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { ScoreZone } from '#lib/utils/questionnaire/scoreZones.js';
 	import { tick } from 'svelte';
 	import { answersBefore } from '#lib/utils/questionnaire/answerInteraction.js';
 	import AssessmentPage from '#lib/components/questionnaire/AssessmentPage.svelte';
@@ -86,38 +87,45 @@
 		linkLabel: 'откройте контакты срочной помощи',
 		href: '/sos'
 	};
+	const zones = [
+		{ from: 0, label: 'Минимальная симптоматика или её отсутствие', tone: 'green' },
+		{ from: 5, label: 'Лёгкая депрессивная симптоматика', tone: 'yellow' },
+		{ from: 10, label: 'Умеренная депрессивная симптоматика', tone: 'orange' },
+		{ from: 15, label: 'Умеренно тяжёлая депрессивная симптоматика', tone: 'red' },
+		{ from: 20, label: 'Тяжёлая депрессивная симптоматика', tone: 'red' }
+	] as const satisfies readonly ScoreZone[];
 	const result = $derived.by((): { severity: string; tone: ResultTone; recommendation: string } => {
 		if (score <= 4)
 			return {
-				severity: 'Минимальная симптоматика или её отсутствие',
-				tone: 'green',
+				severity: zones[0].label,
+				tone: zones[0].tone,
 				recommendation:
 					'По сумме ответов выраженные депрессивные симптомы сейчас не обнаружены. Ориентируйтесь не только на балл, но и на своё самочувствие и способность справляться с повседневными делами.'
 			};
 		if (score <= 9)
 			return {
-				severity: 'Лёгкая депрессивная симптоматика',
-				tone: 'yellow',
+				severity: zones[1].label,
+				tone: zones[1].tone,
 				recommendation:
 					'Полезно понаблюдать за динамикой симптомов и тем, как они влияют на сон, работу, быт и отношения. Если состояние сохраняется или ухудшается, обсудите его со специалистом.'
 			};
 		if (score <= 14)
 			return {
-				severity: 'Умеренная депрессивная симптоматика',
-				tone: 'orange',
+				severity: zones[2].label,
+				tone: zones[2].tone,
 				recommendation:
 					'Такой результат является основанием для более подробной профессиональной оценки. PHQ-9 не устанавливает диагноз, но помогает заметить симптомы, которые уже могут заметно влиять на жизнь.'
 			};
 		if (score <= 19)
 			return {
-				severity: 'Умеренно тяжёлая депрессивная симптоматика',
-				tone: 'red',
+				severity: zones[3].label,
+				tone: zones[3].tone,
 				recommendation:
 					'Выраженность симптомов высокая. Рекомендуется обратиться к врачу-психиатру или клиническому психологу для очной оценки состояния и выбора помощи.'
 			};
 		return {
-			severity: 'Тяжёлая депрессивная симптоматика',
-			tone: 'red',
+			severity: zones[4].label,
+			tone: zones[4].tone,
 			recommendation:
 				'Результат указывает на очень выраженные симптомы. Обратитесь к врачу-психиатру как можно скорее. Если вы не чувствуете себя в безопасности, попросите близкого побыть рядом и обратитесь за экстренной помощью.'
 		};
@@ -227,7 +235,7 @@
 				value={score}
 				copyNotice={hasSafetySignal ? safetyNotice : undefined}
 				max={27}
-				thresholds={[5, 10, 15, 20]}
+				{zones}
 				severity={result.severity}
 				tone={result.tone}
 				recommendation={result.recommendation}

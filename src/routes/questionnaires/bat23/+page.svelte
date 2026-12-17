@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { ScoreZone } from '#lib/utils/questionnaire/scoreZones.js';
 	import { tick } from 'svelte';
 	import { answersBefore } from '#lib/utils/questionnaire/answerInteraction.js';
 	import AssessmentPage from '#lib/components/questionnaire/AssessmentPage.svelte';
@@ -89,6 +90,15 @@
 		questions.reduce((sum, question) => sum + (answers[question.id] ?? 0), 0) / questions.length
 	);
 
+	function zones(orange: number, red: number): readonly ScoreZone[] {
+		return [
+			{ from: 1, label: 'Зелёная зона', tone: 'green' },
+			{ from: orange, label: 'Оранжевая зона', tone: 'orange' },
+			{ from: red, label: 'Красная зона', tone: 'red' }
+		];
+	}
+
+	const totalZones = zones(2.59, 3.02);
 	function zone(value: number, orange: number, red: number): Zone {
 		if (value >= red) return { severity: 'Красная зона', tone: 'red' };
 		if (value >= orange) return { severity: 'Оранжевая зона', tone: 'orange' };
@@ -115,7 +125,7 @@
 				max: 5,
 				severity: current.severity,
 				tone: current.tone,
-				thresholds: [group.orange, group.red]
+				zones: zones(group.orange, group.red)
 			};
 		})
 	);
@@ -194,8 +204,7 @@
 				value={mean}
 				max={5}
 				decimals={2}
-				thresholds={[2.59, 3.02]}
-				zoneScale={{ min: 1 }}
+				zones={totalZones}
 				severity={totalResult.severity}
 				tone={totalResult.tone}
 				recommendation={totalResult.recommendation}

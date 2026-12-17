@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { ScoreZone } from '#lib/utils/questionnaire/scoreZones.js';
 	import { tick } from 'svelte';
 	import { answersBefore } from '#lib/utils/questionnaire/answerInteraction.js';
 	import AssessmentPage from '#lib/components/questionnaire/AssessmentPage.svelte';
@@ -53,24 +54,29 @@
 	const mean = $derived(
 		questions.reduce((sum, question) => sum + (answers[question.id] ?? 0), 0) / questions.length
 	);
+	const zones = [
+		{ from: 1, label: 'Зелёная зона BAT', tone: 'green' },
+		{ from: 2.54, label: 'Оранжевая зона BAT', tone: 'orange' },
+		{ from: 2.96, label: 'Красная зона BAT: выраженные признаки', tone: 'red' }
+	] as const satisfies readonly ScoreZone[];
 	const result = $derived.by((): { severity: string; tone: ResultTone; recommendation: string } => {
 		if (mean <= 2.53)
 			return {
-				severity: 'Зелёная зона BAT',
-				tone: 'green',
+				severity: zones[0].label,
+				tone: zones[0].tone,
 				recommendation:
 					'По предварительным европейским порогам средний показатель находится в зелёной зоне. Это скрининговый результат, а не подтверждение отсутствия выгорания.'
 			};
 		if (mean <= 2.95)
 			return {
-				severity: 'Оранжевая зона BAT',
-				tone: 'orange',
+				severity: zones[1].label,
+				tone: zones[1].tone,
 				recommendation:
 					'Показатель соответствует зоне повышенного риска по предварительным европейским порогам. Полезно оценить рабочую нагрузку, восстановление и динамику состояния, а при устойчивых трудностях обратиться за профессиональной оценкой.'
 			};
 		return {
-			severity: 'Красная зона BAT: выраженные признаки',
-			tone: 'red',
+			severity: zones[2].label,
+			tone: zones[2].tone,
 			recommendation:
 				'Показатель соответствует красной зоне BAT и требует более подробной оценки. Это не самостоятельный диагноз: авторы метода рекомендуют учитывать дополнительную информацию и данные клинического интервью.'
 		};
@@ -150,7 +156,7 @@
 				min={1}
 				max={5}
 				decimals={2}
-				thresholds={[2.54, 2.96]}
+				{zones}
 				severity={result.severity}
 				tone={result.tone}
 				recommendation={result.recommendation}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { ScoreZone } from '#lib/utils/questionnaire/scoreZones.js';
 	import { tick } from 'svelte';
 	import { answersBefore } from '#lib/utils/questionnaire/answerInteraction.js';
 	import AssessmentPage from '#lib/components/questionnaire/AssessmentPage.svelte';
@@ -56,24 +57,29 @@
 			0
 		)
 	);
+	const zones = [
+		{ from: 9, label: 'Низкий уровень иррациональной прокрастинации', tone: 'green' },
+		{ from: 23, label: 'Средний уровень иррациональной прокрастинации', tone: 'yellow' },
+		{ from: 38, label: 'Высокий уровень иррациональной прокрастинации', tone: 'red' }
+	] as const satisfies readonly ScoreZone[];
 	const result = $derived.by((): { severity: string; tone: ResultTone; recommendation: string } => {
 		if (score <= 22)
 			return {
-				severity: 'Низкий уровень иррациональной прокрастинации',
-				tone: 'green',
+				severity: zones[0].label,
+				tone: zones[0].tone,
 				recommendation:
 					'По опубликованным интервалам выраженность иррационального откладывания невысока. Это не исключает отдельных ситуаций, в которых прокрастинация может мешать.'
 			};
 		if (score <= 37)
 			return {
-				severity: 'Средний уровень иррациональной прокрастинации',
-				tone: 'yellow',
+				severity: zones[1].label,
+				tone: zones[1].tone,
 				recommendation:
 					'Откладывание может периодически происходить вопреки пониманию последствий. Полезно обратить внимание на задачи и ситуации, в которых этот паттерн повторяется.'
 			};
 		return {
-			severity: 'Высокий уровень иррациональной прокрастинации',
-			tone: 'red',
+			severity: zones[2].label,
+			tone: zones[2].tone,
 			recommendation:
 				'Иррациональное откладывание выражено и может заметно влиять на дела и самочувствие. Результат стоит рассматривать как повод подробнее изучить причины, а не как диагноз.'
 		};
@@ -152,7 +158,7 @@
 				value={score}
 				min={questions.length}
 				max={45}
-				thresholds={[23, 38]}
+				{zones}
 				severity={result.severity}
 				tone={result.tone}
 				recommendation={result.recommendation}
