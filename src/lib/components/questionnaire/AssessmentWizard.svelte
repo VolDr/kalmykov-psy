@@ -16,7 +16,7 @@
 		stepLabel?: string;
 		canGoBack?: boolean;
 		canGoNext?: boolean;
-		onback?: () => void;
+		onback?: (stayOnQuestion?: boolean) => void;
 		onnext: () => void;
 		nextLabel?: string;
 		canSkipFinalAnswer?: boolean;
@@ -78,6 +78,7 @@
 		activation.reset();
 		if (reviewing) {
 			reviewStep = null;
+			onback?.(true);
 			void tick().then(() =>
 				section?.querySelector<HTMLElement>('[data-question-prompt]')?.focus({ preventScroll: true })
 			);
@@ -140,18 +141,20 @@
 			<span class="col-start-2 row-start-1">{stepLabel} {step} из {total}</span>
 			<span class="col-start-3 row-start-1 justify-self-end">{Math.round(progress)}%</span>
 		</div>
-		<div
-			class="h-1.5 w-full overflow-hidden rounded-full bg-border"
-			role="progressbar"
-			aria-valuemin="0"
-			aria-valuemax="100"
-			aria-valuenow={Math.round(progress)}
-		>
+		{#if !reviewing}
 			<div
-				class="h-full rounded-full bg-primary transition-[width] duration-300 ease-out-quart"
-				style={`width: ${progress}%`}
-			></div>
-		</div>
+				class="h-1.5 w-full overflow-hidden rounded-full bg-border"
+				role="progressbar"
+				aria-valuemin="0"
+				aria-valuemax="100"
+				aria-valuenow={Math.round(progress)}
+			>
+				<div
+					class="h-full rounded-full bg-primary transition-[width] duration-300 ease-out-quart"
+					style={`width: ${progress}%`}
+				></div>
+			</div>
+		{/if}
 	</div>
 
 	{#if instruction && !reviewing}
@@ -161,7 +164,9 @@
 	{/if}
 
 	<div
-		class="rounded-2xl border border-border bg-[#fdfcf9] p-4 shadow-[0_10px_30px_rgba(43,42,78,0.05)] md:p-7"
+		class={reviewing
+			? undefined
+			: 'rounded-2xl border border-border bg-[#fdfcf9] p-4 shadow-[0_10px_30px_rgba(43,42,78,0.05)] md:p-7'}
 	>
 		{#if !reviewing}
 			{@render children()}
@@ -180,7 +185,7 @@
 
 		{#if reviewing}
 			<div
-				class="sticky bottom-0 z-10 -mx-4 mt-4 -mb-4 flex rounded-b-2xl border-t border-border bg-[#fdfcf9] px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:mt-6 md:mb-0 md:rounded-none md:border-0 md:bg-transparent md:p-0"
+				class="flex"
 				data-questionnaire-submit
 			>
 				<Button

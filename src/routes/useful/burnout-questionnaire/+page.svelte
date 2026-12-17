@@ -49,6 +49,7 @@
 		minAverageScore={1}
 		showScoreZones
 		showEmailStep={false}
+		simplifiedReview={!sbClientId && !toAcquaintance}
 		title="Опросник на уровень выгорания"
 		oncomplete={handleComplete}
 		autoScrollToResults={!toAcquaintance}

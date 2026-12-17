@@ -30,6 +30,7 @@
 		minAverageScore?: number;
 		showScoreZones?: boolean;
 		showEmailStep?: boolean;
+		simplifiedReview?: boolean;
 		title?: string;
 		/** Опросник дошёл до результатов — страница может отправить своё событие */
 		oncomplete?: () => void;
@@ -48,6 +49,7 @@
 		minAverageScore,
 		showScoreZones = false,
 		showEmailStep = true,
+		simplifiedReview = false,
 		title,
 		oncomplete,
 		autoScrollToResults = true,
@@ -115,6 +117,7 @@
 
 	let questionPanel = $state<HTMLElement>();
 	let reviewing = $state(false);
+	const cleanConfirmation = $derived(reviewing && simplifiedReview);
 	const activation = createAnswerActivationGuard();
 
 	function showReview() {
@@ -354,6 +357,7 @@
 		if (reviewing && !state.showResults) {
 			activation.reset();
 			reviewing = false;
+			if (simplifiedReview) state.answers = answersBefore(state.answers, questionOrder, state.currentStep);
 			focusQuestion();
 			return;
 		}
@@ -499,12 +503,14 @@
 						{/if}
 						<span class="ml-auto">Вопрос {state.currentStep + 1} из {questionSteps.length}</span>
 					</div>
-					<div class="h-1.5 w-full overflow-hidden rounded-full bg-gray-200">
-						<div
-							class="t-resize h-full rounded-full bg-primary"
-							style="width: {((state.currentStep + 1) / questionSteps.length) * 100}%"
-						></div>
-					</div>
+					{#if !cleanConfirmation}
+						<div class="h-1.5 w-full overflow-hidden rounded-full bg-gray-200">
+							<div
+								class="t-resize h-full rounded-full bg-primary"
+								style="width: {((state.currentStep + 1) / questionSteps.length) * 100}%"
+							></div>
+						</div>
+					{/if}
 				</div>
 
 				{#if currentSubheadingText && !reviewing}
@@ -518,7 +524,10 @@
 				<div
 					bind:this={questionPanel}
 					data-final-question={nextQuestionIndex >= questionSteps.length ? '' : undefined}
-					class="group/question rounded-xl border border-gray-100 bg-white p-4 shadow-sm md:rounded-2xl md:p-8"
+					data-hide-radio-marker={simplifiedReview ? '' : undefined}
+					class={cleanConfirmation
+						? undefined
+						: 'group/question rounded-xl border border-gray-100 bg-white p-4 shadow-sm md:rounded-2xl md:p-8'}
 				>
 					{#if !reviewing}
 						<QuestionRenderer
@@ -535,7 +544,9 @@
 
 					{#if reviewing || !currentQuestion.required}
 						<div
-							class="sticky bottom-0 z-10 -mx-4 mt-4 -mb-4 flex rounded-b-xl border-t border-gray-100 bg-white px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:mt-6 md:mb-0 md:rounded-none md:border-0 md:bg-transparent md:p-0"
+							class={cleanConfirmation
+								? 'flex'
+								: 'sticky bottom-0 z-10 -mx-4 mt-4 -mb-4 flex rounded-b-xl border-t border-gray-100 bg-white px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:mt-6 md:mb-0 md:rounded-none md:border-0 md:bg-transparent md:p-0'}
 							data-questionnaire-submit
 						>
 							<Button

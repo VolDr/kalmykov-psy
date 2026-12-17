@@ -163,9 +163,9 @@
 		await tick();
 		resultSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	}
-	function back() {
-		if (currentStep === 0) return;
-		const target = currentStep - 1;
+	function back(stayOnQuestion = false) {
+		const target = stayOnQuestion ? currentStep : currentStep - 1;
+		if (target < 0) return;
 		answers = answersBefore(answers, questionOrder, target);
 		currentStep = target;
 		showResults = false;

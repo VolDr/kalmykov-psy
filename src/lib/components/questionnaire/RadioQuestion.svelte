@@ -90,7 +90,7 @@
 			{#snippet optionBody()}
 				<span
 					class={cn(
-						'relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors group-data-[final-question]/question:hidden',
+						'relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors group-data-[final-question]/question:hidden group-data-[hide-radio-marker]/question:hidden',
 						isSelected ? 'border-primary' : 'border-foreground/25'
 					)}
 				>
