@@ -16,10 +16,19 @@
 	const form = $derived(stressForms[id]);
 	// 10 and 17 are inclusive ends of the existing integer score levels.
 	const hardinessZones = [
-		{ from: 0, label: 'Низкая жизнестойкость (скрининг)', tone: 'neutral' },
-		{ from: 11, label: 'Сниженная жизнестойкость (скрининг)', tone: 'neutral' },
-		{ from: 18, label: 'Выше порога сниженной жизнестойкости', tone: 'neutral' }
-	] as const satisfies readonly ScoreZone[];
+		{
+			from: 0, label: 'Низкая жизнестойкость (скрининг)', tone: 'neutral',
+			recommendation: 'По ответам сейчас мало ощущения вовлечённости, влияния или готовности пробовать новое. Посмотрите, какой из этих ресурсов даётся труднее.'
+		},
+		{
+			from: 11, label: 'Сниженная жизнестойкость (скрининг)', tone: 'neutral',
+			recommendation: 'Есть признаки сниженной жизнестойкости. Отдельные шкалы помогают понять, где именно условия особенно сужают ваши возможности.'
+		},
+		{
+			from: 18, label: 'Выше порога сниженной жизнестойкости', tone: 'neutral',
+			recommendation: 'Результат выше ориентира сниженной жизнестойкости. Отдельные трудности при этом могут оставаться.'
+		}
+	] as const satisfies readonly (ScoreZone & { recommendation: string })[];
 
 	const seo = {
 	'pss10': {
@@ -46,6 +55,12 @@
 	const questionOrder = $derived(scale.numbers.map((_, i) => 'q' + (i + 1)));
 	const currentId = $derived(questionOrder[currentStep]);
 	const result = $derived(scoreStressScale(id, answers));
+	const recommendation = $derived.by(() => {
+		const level = id === 'hardiness12' && result
+			? hardinessZones.find((zone) => zone.label === result.severity)
+			: undefined;
+		return level ? `${scale.recommendation}\n\n${level.recommendation}` : scale.recommendation;
+	});
 	const canGoNext = $derived(options.some(o => o.value === answers[currentId]));
 
 	onMount(() => {
@@ -104,7 +119,7 @@
 		</AssessmentWizard>
 	{:else}
 		<div bind:this={resultSection}>
-			<AssessmentResult title={scale.title + ' — результат'} value={result.total} min={scale.numbers.length * scale.min} max={result.max} severity={result.severity} tone="neutral" zones={id === 'hardiness12' ? hardinessZones : []} subscales={result.subscales} recommendation={scale.recommendation} note={'note' in scale ? scale.note : undefined} onrestart={reset} />
+			<AssessmentResult title={scale.title + ' — результат'} value={result.total} min={scale.numbers.length * scale.min} max={result.max} severity={result.severity} tone="neutral" zones={id === 'hardiness12' ? hardinessZones : []} subscales={result.subscales} {recommendation} note={'note' in scale ? scale.note : undefined} onrestart={reset} />
 		</div>
 	{/if}
 </AssessmentPage>

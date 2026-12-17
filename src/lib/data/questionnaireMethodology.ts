@@ -7,7 +7,7 @@ export type MethodologyPage = {
 	intro: string;
 	sections: { heading: string; text: string }[];
 	sources: { label: string; href?: string }[];
-	related: { label: string; href: string }[];
+	related: { label: string; description: string; href: string }[];
 };
 
 export const questionnaireMethodology = {
@@ -45,10 +45,21 @@ export const questionnaireMethodology = {
 			}
 		],
 		related: [
-			{ label: 'Краткая шкала резилентности BRS', href: '/questionnaires/brs' },
-			{ label: 'Скрининговый тест жизнестойкости', href: '/questionnaires/hardiness12' },
-			{ label: 'Опросник профессионального выгорания BAT-23', href: '/questionnaires/bat23' },
-			{ label: 'Шкала тревоги GAD-7', href: '/questionnaires/gad7' }
+			{
+				label: 'BRS',
+				description: 'насколько легко вы восстанавливаетесь после трудностей',
+				href: '/questionnaires/brs'
+			},
+			{
+				label: 'BAT‑23',
+				description: 'если нагрузка и усталость связаны прежде всего с работой',
+				href: '/questionnaires/bat23'
+			},
+			{
+				label: 'GAD‑7',
+				description: 'если отдельно беспокоят тревога и трудноостановимое беспокойство',
+				href: '/questionnaires/gad7'
+			}
 		]
 	},
 	brs: {
@@ -85,9 +96,16 @@ export const questionnaireMethodology = {
 			}
 		],
 		related: [
-			{ label: 'Шкала воспринимаемого стресса PSS-10', href: '/questionnaires/pss10' },
-			{ label: 'Скрининговый тест жизнестойкости', href: '/questionnaires/hardiness12' },
-			{ label: 'Опросник профессионального выгорания BAT-12', href: '/questionnaires/bat12' }
+			{
+				label: 'PSS‑10',
+				description: 'оценить само напряжение за последний месяц',
+				href: '/questionnaires/pss10'
+			},
+			{
+				label: 'Жизнестойкость',
+				description: 'посмотреть, сохраняются ли вовлечённость и ощущение влияния в трудных обстоятельствах',
+				href: '/questionnaires/hardiness12'
+			}
 		]
 	},
 	hardiness12: {
@@ -124,9 +142,16 @@ export const questionnaireMethodology = {
 			}
 		],
 		related: [
-			{ label: 'Шкала воспринимаемого стресса PSS-10', href: '/questionnaires/pss10' },
-			{ label: 'Краткая шкала резилентности BRS', href: '/questionnaires/brs' },
-			{ label: 'Шкала тревоги GAD-7', href: '/questionnaires/gad7' }
+			{
+				label: 'BRS',
+				description: 'что происходит после трудностей: насколько легко приходите в себя',
+				href: '/questionnaires/brs'
+			},
+			{
+				label: 'PSS‑10',
+				description: 'насколько управляемой ощущалась нагрузка за последний месяц',
+				href: '/questionnaires/pss10'
+			}
 		]
 	},
 	phq9: {
@@ -162,7 +187,18 @@ export const questionnaireMethodology = {
 				href: 'https://doi.org/10.17759/cpse.2023120406'
 			}
 		],
-		related: [{ label: 'Опросник тревожных симптомов GAD-7', href: '/questionnaires/gad7' }]
+		related: [
+			{
+				label: 'GAD‑7',
+				description: 'если вместе со снижением сил или интереса беспокоит тревога',
+				href: '/questionnaires/gad7'
+			},
+			{
+				label: 'PSS‑10',
+				description: 'оценить ощущение перегрузки за последний месяц',
+				href: '/questionnaires/pss10'
+			}
+		]
 	},
 	gad7: {
 		updatedIso: '2026-12-17',
@@ -201,7 +237,18 @@ export const questionnaireMethodology = {
 				href: 'https://doi.org/10.17759/cpp.2023310402'
 			}
 		],
-		related: [{ label: 'Опросник депрессивных симптомов PHQ-9', href: '/questionnaires/phq9' }]
+		related: [
+			{
+				label: 'PHQ‑9',
+				description: 'отдельно проверить подавленность, потерю интереса и снижение энергии',
+				href: '/questionnaires/phq9'
+			},
+			{
+				label: 'PSS‑10',
+				description: 'посмотреть, насколько трудно было справляться с нагрузкой за месяц',
+				href: '/questionnaires/pss10'
+			}
+		]
 	},
 	cpq: {
 		updatedIso: '2026-12-17',
@@ -244,7 +291,18 @@ export const questionnaireMethodology = {
 				href: 'https://pubmed.ncbi.nlm.nih.gov/25795927/'
 			}
 		],
-		related: [{ label: 'Шкала прокрастинации П. Стила (PSI)', href: '/questionnaires/psi' }]
+		related: [
+			{
+				label: 'PSI',
+				description: 'если высокие требования сопровождаются откладыванием или затягиванием дела',
+				href: '/questionnaires/psi'
+			},
+			{
+				label: 'Феномен самозванца',
+				description: 'если даже признанный успех трудно считать своим',
+				href: '/questionnaires/impostor'
+			}
+		]
 	},
 	psi: {
 		updatedIso: '2026-12-17',
@@ -284,8 +342,16 @@ export const questionnaireMethodology = {
 			}
 		],
 		related: [
-			{ label: 'IPS: откладывание вопреки последствиям', href: '/questionnaires/ips' },
-			{ label: 'GPS-9: привычка откладывать повседневные дела', href: '/questionnaires/gps9' }
+			{
+				label: 'IPS',
+				description: 'короткая шкала откладывания вопреки возможным последствиям',
+				href: '/questionnaires/ips'
+			},
+			{
+				label: 'GPS‑9',
+				description: 'как часто вы откладываете обычные повседневные дела',
+				href: '/questionnaires/gps9'
+			}
 		]
 	},
 	ips: {
@@ -326,8 +392,16 @@ export const questionnaireMethodology = {
 			}
 		],
 		related: [
-			{ label: 'Шкала прокрастинации П. Стила (PSI, 29 вопросов)', href: '/questionnaires/psi' },
-			{ label: 'Шкала общей прокрастинации (GPS-9)', href: '/questionnaires/gps9' }
+			{
+				label: 'PSI',
+				description: 'подробнее о задержках на разных этапах дела',
+				href: '/questionnaires/psi'
+			},
+			{
+				label: 'GPS‑9',
+				description: 'про общую привычку откладывать, а не только про перенос с последствиями',
+				href: '/questionnaires/gps9'
+			}
 		]
 	},
 	gps9: {
@@ -364,8 +438,16 @@ export const questionnaireMethodology = {
 			}
 		],
 		related: [
-			{ label: 'PSI: подробная шкала П. Стила, 29 вопросов', href: '/questionnaires/psi' },
-			{ label: 'IPS: откладывание вопреки последствиям', href: '/questionnaires/ips' }
+			{
+				label: 'IPS',
+				description: 'если важно отделить обычные переносы от тех, о которых потом жалеете',
+				href: '/questionnaires/ips'
+			},
+			{
+				label: 'PSI',
+				description: 'если нужен подробный взгляд на то, как вы начинаете и доводите дела до конца',
+				href: '/questionnaires/psi'
+			}
 		]
 	},
 	impostor: {
@@ -406,7 +488,16 @@ export const questionnaireMethodology = {
 			}
 		],
 		related: [
-			{ label: 'Короткая шкала феномена самозванца (IPSS-3)', href: '/questionnaires/ipss3' }
+			{
+				label: 'CPQ',
+				description: 'если сомнения ведут к завышенным требованиям, переделкам или жёсткой самооценке',
+				href: '/questionnaires/cpq'
+			},
+			{
+				label: 'IPSS‑3',
+				description: 'три вопроса о страхе не оправдать ожидания; это другая шкала, без шести подшкал',
+				href: '/questionnaires/ipss3'
+			}
 		]
 	},
 	ipss3: {
@@ -443,7 +534,16 @@ export const questionnaireMethodology = {
 			}
 		],
 		related: [
-			{ label: 'Шкала Леонтьевой (25 вопросов)', href: '/questionnaires/impostor' }
+			{
+				label: 'Шкала Леонтьевой',
+				description: 'отдельный опросник из 25 вопросов о разных сторонах феномена самозванца',
+				href: '/questionnaires/impostor'
+			},
+			{
+				label: 'CPQ',
+				description: 'если тревога особенно усиливается, когда вы не соответствуете собственным высоким требованиям',
+				href: '/questionnaires/cpq'
+			}
 		]
 	},
 	bat4: {
@@ -472,8 +572,16 @@ export const questionnaireMethodology = {
 			}
 		],
 		related: [
-			{ label: 'Короткая форма BAT-12', href: '/questionnaires/bat12' },
-			{ label: 'Полная форма BAT-23', href: '/questionnaires/bat23' }
+			{
+				label: 'BAT‑12',
+				description: '12 вопросов и зоны для общего балла',
+				href: '/questionnaires/bat12'
+			},
+			{
+				label: 'BAT‑23',
+				description: 'общий балл и результаты по четырём отдельным шкалам',
+				href: '/questionnaires/bat23'
+			}
 		]
 	},
 	bat12: {
@@ -510,8 +618,16 @@ export const questionnaireMethodology = {
 			}
 		],
 		related: [
-			{ label: 'Ультракороткая форма BAT-4', href: '/questionnaires/bat4' },
-			{ label: 'Полная форма BAT-23', href: '/questionnaires/bat23' }
+			{
+				label: 'BAT‑23',
+				description: 'понять, какая из четырёх сторон выгорания выражена сильнее',
+				href: '/questionnaires/bat23'
+			},
+			{
+				label: 'BAT‑4',
+				description: 'четыре вопроса, если нужны только ответы о частоте признаков, без зон',
+				href: '/questionnaires/bat4'
+			}
 		]
 	},
 	bat23: {
@@ -564,8 +680,16 @@ export const questionnaireMethodology = {
 			}
 		],
 		related: [
-			{ label: 'Короткая форма BAT-12', href: '/questionnaires/bat12' },
-			{ label: 'Ультракороткая форма BAT-4', href: '/questionnaires/bat4' }
+			{
+				label: 'BAT‑12',
+				description: 'короткая форма, если нужен только общий результат',
+				href: '/questionnaires/bat12'
+			},
+			{
+				label: 'PSS‑10',
+				description: 'сколько напряжения было за последний месяц, в том числе вне работы',
+				href: '/questionnaires/pss10'
+			}
 		]
 	},
 	mzq15: {
@@ -599,10 +723,15 @@ export const questionnaireMethodology = {
 		],
 		related: [
 			{
-				label: 'RFQ-8: уверенность и неопределённость в понимании мыслей и чувств',
+				label: 'RFQ‑8',
+				description: 'отдельно посмотреть на уверенность и неопределённость в понимании мыслей и чувств',
 				href: '/questionnaires/rfq8'
 			},
-			{ label: 'Опросник тревожных симптомов GAD-7', href: '/questionnaires/gad7' }
+			{
+				label: 'GAD‑7',
+				description: 'если отдельно мешает беспокойство и трудно его остановить',
+				href: '/questionnaires/gad7'
+			}
 		]
 	},
 	rfq8: {
@@ -634,7 +763,18 @@ export const questionnaireMethodology = {
 				href: 'https://doi.org/10.1371/journal.pone.0158678'
 			}
 		],
-		related: [{ label: 'Опросник ментализации MZQ-15', href: '/questionnaires/mzq15' }]
+		related: [
+			{
+				label: 'MZQ‑15',
+				description: 'подробнее о том, где именно возникают трудности: замечать чувства, размышлять о них или управлять ими',
+				href: '/questionnaires/mzq15'
+			},
+			{
+				label: 'PSS‑10',
+				description: 'если эти переживания особенно заметны на фоне недавней перегрузки',
+				href: '/questionnaires/pss10'
+			}
+		]
 	},
 } satisfies Record<string, MethodologyPage>;
 

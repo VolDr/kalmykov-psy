@@ -75,7 +75,7 @@
 							href={related.href}
 							class="font-medium text-navy underline decoration-primary/60 underline-offset-4 hover:decoration-primary"
 						>
-							{related.label} →
+							{related.label}{' '}<span class="font-normal">— {related.description}</span> →
 						</a>
 					</li>
 				{/each}
