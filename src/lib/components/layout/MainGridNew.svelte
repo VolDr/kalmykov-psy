@@ -778,6 +778,17 @@
 				</p>
 			</div>
 		</Reveal>
+
+		<p
+			class="mx-auto mt-8 max-w-[880px] text-center text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]"
+		>
+			Если хотите отдельно оценить признаки выгорания на работе, можно пройти
+			<a
+				href="/questionnaires/bat23"
+				class="font-medium text-navy underline decoration-primary/60 underline-offset-4 hover:decoration-primary"
+				>BAT‑23</a
+			>.
+		</p>
 	</div>
 </section>
 
