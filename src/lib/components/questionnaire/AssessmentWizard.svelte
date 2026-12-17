@@ -56,8 +56,7 @@
 	};
 	setContext(answerInteractionContext, chooseAnswer);
 
-	function goBack(event: MouseEvent) {
-		if (event.detail > 1) return;
+	function goBack() {
 		activation.reset();
 		onback?.();
 	}
@@ -68,14 +67,15 @@
 
 	$effect(() => {
 		const activeStep = step;
-		const changed = previousStep !== undefined && activeStep !== previousStep;
+		const fromStep = previousStep;
 		previousStep = activeStep;
-		if (!changed) return;
+		if (fromStep === undefined || activeStep === fromStep) return;
 
 		void tick().then(() => {
 			if (!section?.isConnected || activeStep !== step) return;
 			section.querySelector<HTMLElement>('[data-question-prompt]')?.focus({ preventScroll: true });
-			section.scrollIntoView({
+			// Keep Back under the pointer while the user is stepping backwards.
+			if (activeStep > fromStep) section.scrollIntoView({
 				behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
 					? 'instant'
 					: 'smooth',

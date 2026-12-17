@@ -62,3 +62,16 @@ export function moveAnswerFocus(event: KeyboardEvent) {
 				: (index + delta + options.length) % options.length;
 	options[next]?.focus();
 }
+
+/** Keep only committed answers to questions before a backward navigation target. */
+export function answersBefore(
+	answers: Readonly<Record<string, number>>,
+	questionOrder: readonly string[],
+	targetStep: number
+): Record<string, number> {
+	const retained: Record<string, number> = {};
+	for (const id of questionOrder.slice(0, Math.max(0, targetStep))) {
+		if (answers[id] !== undefined) retained[id] = answers[id];
+	}
+	return retained;
+}

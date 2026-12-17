@@ -2,6 +2,7 @@
 	import { setContext, tick } from 'svelte';
 	import {
 		answerInteractionContext,
+		answersBefore,
 		createAnswerActivationGuard,
 		type ChooseAnswer
 	} from '#lib/utils/questionnaire/answerInteraction.js';
@@ -55,6 +56,7 @@
 	const storageKey = `questionnaire-${config.id}-wizard-state`;
 
 	const questionSteps = config.questions.filter((q) => q.type !== 'subheading');
+	const questionOrder = questionSteps.map((question) => question.id);
 
 	const initialStep = showEmailStep ? -1 : 0;
 
@@ -308,8 +310,7 @@
 		if (activation.accept(event, state.currentStep)) nextStep();
 	}
 
-	function prevStep(event: MouseEvent) {
-		if (event.detail > 1) return;
+	function prevStep() {
 		// initialStep, а не -1: при showEmailStep=false шага -1 не существует,
 		// и уход на него (стрелкой влево или Backspace с первого вопроса)
 		// оставлял пустой экран
@@ -324,14 +325,15 @@
 			}
 
 			activation.reset();
-			state.currentStep = Math.max(prevIdx, initialStep);
+			const target = Math.max(prevIdx, initialStep);
+			state.answers = answersBefore(state.answers, questionOrder, target);
+			state.currentStep = target;
 			focusQuestion();
 
 			if (state.showResults) {
 				state.showResults = false;
 				hasInitialScrolled = false;
 			}
-			window.scrollTo({ top: 0, behavior: 'smooth' });
 		}
 	}
 

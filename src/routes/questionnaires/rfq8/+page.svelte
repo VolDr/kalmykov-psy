@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { answersBefore } from '#lib/utils/questionnaire/answerInteraction.js';
 	import AssessmentPage from '#lib/components/questionnaire/AssessmentPage.svelte';
 	import AssessmentQuestion from '#lib/components/questionnaire/AssessmentQuestion.svelte';
 	import AssessmentResult from '#lib/components/questionnaire/AssessmentResult.svelte';
@@ -17,6 +18,7 @@
 		{ label: '6', value: 6 },
 		{ label: '7 — Полностью согласен(на)', value: 7 }
 	];
+	const questionOrder = rfq8Questions.map((question) => question.id);
 	const storageKey = 'questionnaire-rfq8-state';
 	const initialState = loadAssessmentState(storageKey, {
 		answers: {} as Record<string, number>,
@@ -53,7 +55,11 @@
 		resultSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	}
 	function back() {
-		if (currentStep > 0) currentStep -= 1;
+		if (currentStep === 0) return;
+		const target = currentStep - 1;
+		answers = answersBefore(answers, questionOrder, target);
+		currentStep = target;
+		showResults = false;
 	}
 	function reset() {
 		answers = {};

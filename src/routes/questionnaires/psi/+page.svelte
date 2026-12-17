@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { answersBefore } from '#lib/utils/questionnaire/answerInteraction.js';
 	import AssessmentPage from '#lib/components/questionnaire/AssessmentPage.svelte';
 	import AssessmentQuestion from '#lib/components/questionnaire/AssessmentQuestion.svelte';
 	import AssessmentResult, {
@@ -51,6 +52,7 @@
 	].map((text, index) => ({ id: `q${index + 1}`, text }));
 	const reversed = new Set(['q9', 'q10', 'q11', 'q21', 'q22', 'q23', 'q28', 'q29']);
 
+	const questionOrder = questions.map((question) => question.id);
 	const storageKey = 'questionnaire-psi-state';
 	const initialState = loadAssessmentState(storageKey, {
 		answers: {} as Record<string, number>,
@@ -115,7 +117,11 @@
 		resultSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	}
 	function back() {
-		if (currentStep > 0) currentStep -= 1;
+		if (currentStep === 0) return;
+		const target = currentStep - 1;
+		answers = answersBefore(answers, questionOrder, target);
+		currentStep = target;
+		showResults = false;
 	}
 	function reset() {
 		answers = {};

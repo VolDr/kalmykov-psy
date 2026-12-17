@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { answersBefore } from '#lib/utils/questionnaire/answerInteraction.js';
 	import AssessmentPage from './AssessmentPage.svelte';
 	import AssessmentQuestion from './AssessmentQuestion.svelte';
 	import AssessmentResult from './AssessmentResult.svelte';
@@ -35,7 +36,8 @@
 	let showResults = $state(false);
 	let initialized = $state(false);
 	let resultSection = $state<HTMLElement>();
-	const currentId = $derived('q' + (currentStep + 1));
+	const questionOrder = $derived(scale.numbers.map((_, i) => 'q' + (i + 1)));
+	const currentId = $derived(questionOrder[currentStep]);
 	const result = $derived(scoreStressScale(id, answers));
 	const canGoNext = $derived(options.some(o => o.value === answers[currentId]));
 
@@ -61,6 +63,13 @@
 		await tick();
 		resultSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	}
+	function back() {
+		if (currentStep === 0) return;
+		const target = currentStep - 1;
+		answers = answersBefore(answers, questionOrder, target);
+		currentStep = target;
+		showResults = false;
+	}
 	function reset() {
 		answers = {};
 		currentStep = 0;
@@ -84,7 +93,7 @@
 <AssessmentPage title={scale.title} description={scale.description} time={scale.time} questions={scale.numbers.length + ' пунктов'} methodologyKey={id}>
 	<p class="mb-5 text-sm text-foreground/70">Русскоязычная версия: <a href={scale.source} class="underline" target="_blank" rel="noopener noreferrer">{form.source}</a></p>
 	{#if !showResults || !result}
-		<AssessmentWizard step={currentStep + 1} total={scale.numbers.length} instruction={form.instruction} canGoBack={currentStep > 0} {canGoNext} onback={() => { if (currentStep > 0) currentStep -= 1; }} onnext={next} nextLabel={currentStep === scale.numbers.length - 1 ? 'Показать результат' : 'Далее'}>
+		<AssessmentWizard step={currentStep + 1} total={scale.numbers.length} instruction={form.instruction} canGoBack={currentStep > 0} {canGoNext} onback={back} onnext={next} nextLabel={currentStep === scale.numbers.length - 1 ? 'Показать результат' : 'Далее'}>
 			<AssessmentQuestion id={currentId} text={form.stem ? form.stem + ' ' + form.items[currentStep].text.replace(/^… /, '') : form.items[currentStep].text} {options} value={answers[currentId]} onchange={(value) => { answers = { ...answers, [currentId]: value }; }} />
 		</AssessmentWizard>
 	{:else}
