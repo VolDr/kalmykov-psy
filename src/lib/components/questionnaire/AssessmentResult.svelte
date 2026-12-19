@@ -58,10 +58,6 @@
 		red: { text: 'text-[#a64235]', bar: 'oklch(0.58 0.16 30)' }
 	} as const;
 
-	const hasZones = $derived(
-		zones.length > 1 || subscales.some((scale) => (scale.zones?.length ?? 0) > 1)
-	);
-
 	const copyText = $derived.by(() => {
 		const lines = [title, `${value.toFixed(decimals)} / ${max.toFixed(decimals)}`, severity];
 		if (subscales.length > 0) {
@@ -114,11 +110,10 @@
 	barMax: number,
 	barTone: ResultTone,
 	bands: readonly ScoreZone[],
-	heightClass: string,
-	showEndpoints = true
+	heightClass: string
 )}
 	{#if bands.length > 1}
-		<ScoreZoneBar value={barValue} max={barMax} zones={bands} tone={barTone} {showEndpoints} />
+		<ScoreZoneBar value={barValue} max={barMax} zones={bands} tone={barTone} />
 	{:else}
 		<div class={`w-full overflow-hidden rounded-full bg-[#e4dccb] ${heightClass}`}>
 			<div
@@ -127,7 +122,7 @@
 			></div>
 		</div>
 		{#if barMin > 0}
-			<div class="mt-1 flex justify-between text-xs text-foreground/65">
+			<div class="sr-only">
 				<span>{barMin}</span>
 				<span>{barMax}</span>
 			</div>
@@ -145,11 +140,6 @@
 	<div class="rounded-[22px] bg-card p-6 sm:p-8">
 		<div class="mb-4">
 			{@render scaleBar(value, min, max, tone, zones, 'h-2.5')}
-			{#if hasZones}
-				<p class="mt-1 text-[13px] leading-snug text-foreground/75">
-					Верхняя полоска делит шкалу на зоны. Нижняя показывает, где ваш балл.
-				</p>
-			{/if}
 		</div>
 
 		<div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -178,8 +168,9 @@
 						<div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-5">
 							<h4 class="font-bold text-navy">{subscale.name}</h4>
 							<p class={`text-[14px] font-bold sm:text-right ${colors[subscale.tone].text}`}>
-								{subscale.value.toFixed(2)} / {subscale.max.toFixed(2)}{#if subscale.severity}
-									· {subscale.severity}{/if}
+								{subscale.value.toFixed(2)} / {subscale.max.toFixed(2)}{subscale.severity
+									? ` · ${subscale.severity}`
+									: ''}
 							</p>
 						</div>
 						<div class="mt-3">
@@ -189,8 +180,7 @@
 								subscale.max,
 								subscale.tone,
 								subscale.zones ?? [],
-								'h-2',
-								false
+								'h-2'
 							)}
 						</div>
 						{#if subscale.description}

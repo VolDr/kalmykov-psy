@@ -9,14 +9,12 @@
 		value,
 		max,
 		zones,
-		tone,
-		showEndpoints = true
+		tone
 	}: {
 		value: number;
 		max: number;
 		zones: readonly ScoreZone[];
 		tone: ScoreZone['tone'];
-		showEndpoints?: boolean;
 	} = $props();
 	const chart = $derived(scoreZoneAppearance(value, max, zones, tone));
 	const format = (number: number) => formatZoneNumber.format(number);
@@ -43,9 +41,3 @@
 		></div>
 	</div>
 </div>
-{#if showEndpoints}
-	<div aria-hidden="true" class="mt-1 flex justify-between text-xs text-foreground/65">
-		<span>{format(zones[0].from)}</span>
-		<span>{format(max)}</span>
-	</div>
-{/if}

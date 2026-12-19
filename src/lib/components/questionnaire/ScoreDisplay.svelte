@@ -77,7 +77,7 @@
 </script>
 
 {#snippet averageEndpoints()}
-	<div class="mt-1 flex justify-between text-xs text-foreground/65">
+	<div class="sr-only">
 		<span>{minAverageScore}</span>
 		<span>{maxAverageScore}</span>
 	</div>
@@ -98,9 +98,6 @@
 					tone={interpretation.color}
 					{zones}
 				/>
-				<p class="mt-1 text-[13px] leading-snug text-foreground/75">
-					Верхняя полоска делит шкалу на зоны. Нижняя показывает, где ваш балл.
-				</p>
 			{:else}
 				<div class="h-2.5 w-full overflow-hidden rounded-full bg-[#e4dccb]">
 					<div
