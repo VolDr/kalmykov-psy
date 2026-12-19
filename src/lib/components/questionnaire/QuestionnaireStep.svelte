@@ -11,7 +11,6 @@
 	import { reachGoal } from '#lib/metrika.js';
 	import QuestionRenderer from './QuestionRenderer.svelte';
 	import ScoreDisplay from './ScoreDisplay.svelte';
-	import RestartQuestionnaireButton from './RestartQuestionnaireButton.svelte';
 	import NextSteps from './NextSteps.svelte';
 	import type { QuestionnaireConfig } from '#lib/data/questionnaires/types.js';
 	import {
@@ -783,7 +782,19 @@
 				{/if}
 
 				<div class="mt-12 flex flex-col items-center">
-					<RestartQuestionnaireButton onclick={handleReset} />
+					<ButtonSvg
+						mode="button"
+						onclick={handleReset}
+						variant="1"
+						mobileWidth="180px"
+						mobileHeight="80px"
+						width="190px"
+						class="cursor-pointer hover:brightness-95 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-navy"
+						fill="#e7e2db"
+						textColor="#25221f"
+					>
+						Пройти заново
+					</ButtonSvg>
 				</div>
 			</section>
 		</div>

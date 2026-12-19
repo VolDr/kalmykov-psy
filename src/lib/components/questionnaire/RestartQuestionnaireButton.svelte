@@ -1,11 +1,14 @@
 <script lang="ts">
+	import Button from '../ui/Button.svelte';
+
 	let { onclick }: { onclick: () => void } = $props();
 </script>
 
-<button
+<Button
 	type="button"
+	variant="secondary"
 	{onclick}
-	class="min-h-11 rounded-4xl border border-[#8e826c] bg-[#f7f3e9] px-5 py-2.5 text-center text-sm font-semibold text-navy transition-colors hover:border-navy hover:bg-[#ede7d9] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-navy active:bg-[#e6decc]"
+	class="bg-primary text-primary-foreground outline-none hover:bg-primary-light hover:text-navy focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-navy"
 >
 	Пройти заново
-</button>
+</Button>
