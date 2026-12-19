@@ -161,7 +161,11 @@
 		<form onsubmit={join} class="space-y-4">
 			<div>
 				<h1 class="text-2xl font-semibold">{data.preview.quizTitle}</h1>
-				<p class="mt-1 text-muted-foreground">Вас позвали сыграть в викторину.</p>
+				<p class="mt-1 text-muted-foreground">
+					Вас позвали сыграть в викторину.
+					{#if data.preview.presentation}
+						После каждого вопроса на общем экране покажут имя и ответ каждого участника.{/if}
+				</p>
 			</div>
 			{#if data.preview.phase !== 'lobby'}
 				<p class="rounded-xl border border-border bg-card p-4 text-muted-foreground">
@@ -202,6 +206,14 @@
 			<p class="mb-4 text-center text-sm text-destructive" role="alert">{error}</p>
 		{/if}
 
+		{#if view.you.screenKey}
+			<a
+				href={`/play/${data.code}/tv#${view.you.screenKey}`}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="mb-3 inline-block font-semibold text-primary underline">Открыть экран ТВ</a
+			>
+		{/if}
 		{#if view.phase === 'lobby'}
 			<PlayLobby {view} {shareUrl} {busy} onstart={() => send({ type: 'start' })} />
 		{:else if view.phase === 'finished'}
@@ -216,6 +228,11 @@
 				onanswer={(answer) => send({ type: 'answer', ...answer })}
 				onpause={() => send({ type: 'pause' })}
 			/>
+		{/if}
+		{#if view.presentation && view.you.isHost && view.phase === 'reveal' && !view.paused}
+			<Button onclick={() => send({ type: 'next' })} disabled={busy} class="mt-4 w-full">
+				{view.index + 1 === view.total ? 'Показать итоги' : 'Следующий вопрос'}
+			</Button>
 		{/if}
 		{#if view.paused}
 			<PausedScreen isHost={view.you.isHost} {busy} onresume={() => send({ type: 'resume' })} />

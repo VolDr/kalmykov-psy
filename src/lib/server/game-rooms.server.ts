@@ -2,6 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import type { GameQuestion } from '../../db/schema';
 import type { PlayerView, RoomPhase, RoomView } from '#lib/data/game-room-types.js';
 import { MAX_TEXT_ANSWER, isAnswerCorrect } from '#lib/data/game-answer-match.js';
+import type { ScreenRound, ScreenView } from '#lib/data/game-screen-types.js';
 import { multiFraction } from '#lib/data/game-multi-score.js';
 
 /**
@@ -78,6 +79,7 @@ interface Room {
 	questions: GameQuestion[];
 	timeLimitMs: number;
 	hostId: string;
+	presentation?: { moderatorId: string; key: string; history: ScreenRound[] };
 	players: Map<string, Player>;
 	phase: RoomPhase;
 	index: number;
@@ -172,7 +174,7 @@ export function viewFor(room: Room, viewer: Player): RoomView {
 		counts = tally;
 	}
 
-	const sorted = [...room.players.values()];
+	const sorted = contestants(room);
 	if (room.phase === 'reveal' || room.phase === 'finished')
 		sorted.sort((a, b) => b.score - a.score);
 
@@ -220,7 +222,12 @@ export function viewFor(room: Room, viewer: Player): RoomView {
 		explanation: revealed && !hide ? (question?.explanation ?? null) : null,
 		correctAnswers: revealed && !hide && question?.type === 'text' ? question.answers : null,
 		players,
+		presentation: !!room.presentation,
 		you: {
+			moderatorOnly: viewer.id === room.presentation?.moderatorId,
+			...(room.presentation && viewer.id === room.hostId
+				? { screenKey: room.presentation.key }
+				: {}),
 			id: viewer.id,
 			isHost: viewer.id === room.hostId,
 			answer: viewer.answer?.option ?? null,
@@ -262,8 +269,13 @@ function reveal(room: Room) {
 	room.phase = 'reveal';
 	room.endsAt = null;
 	room.revealMs = revealDurationMs(room.questions[room.index].explanation);
-	room.nextAt = Date.now() + room.revealMs;
-	room.timer = setTimeout(() => advance(room), room.revealMs);
+	if (room.presentation) {
+		room.presentation.history.push(captureRound(room));
+		room.nextAt = null; // Ведущий сам решает, сколько обсуждать ответы.
+	} else {
+		room.nextAt = Date.now() + room.revealMs;
+		room.timer = setTimeout(() => advance(room), room.revealMs);
+	}
 	emit(room);
 }
 
@@ -312,7 +324,7 @@ function isPresent(player: Player): boolean {
 /** Все, кто на месте, уже ответили — незачем ждать таймер. */
 function revealIfEveryoneAnswered(room: Room) {
 	if (room.phase !== 'question' || room.paused) return;
-	const present = [...room.players.values()].filter(isPresent);
+	const present = contestants(room).filter(isPresent);
 	if (present.length > 0 && present.every((p) => p.answer)) reveal(room);
 }
 
@@ -352,7 +364,8 @@ function scheduleAfterDisconnect(room: Room, player: Player) {
 
 export function createRoom(
 	quiz: { title: string; timeLimit: number; questions: GameQuestion[] },
-	hostName: unknown
+	hostName: unknown,
+	presentation = false
 ): RoomResult<{ code: string; token: string }> {
 	const name = cleanName(hostName);
 	if (!name) return fail('Введите имя');
@@ -366,6 +379,11 @@ export function createRoom(
 		questions: quiz.questions,
 		timeLimitMs: quiz.timeLimit * 1000,
 		hostId: host.id,
+		...(presentation
+			? {
+					presentation: { moderatorId: host.id, key: randomBytes(24).toString('hex'), history: [] }
+				}
+			: {}),
 		players: new Map([[host.id, host]]),
 		phase: 'lobby',
 		index: -1,
@@ -393,7 +411,8 @@ export function getRoomPreview(code: string, token: string | undefined) {
 	return {
 		quizTitle: room.quizTitle,
 		phase: room.phase,
-		full: room.players.size >= MAX_PLAYERS,
+		presentation: !!room.presentation,
+		full: contestants(room).length >= MAX_PLAYERS,
 		joined: playerByToken(room, token) !== null
 	};
 }
@@ -418,14 +437,15 @@ export function joinRoom(
 		(p) => p.name.toLowerCase() === clean.toLowerCase()
 	);
 	if (sameName) {
-		if (sameName.streams > 0) return fail('Это имя уже занято');
+		if (sameName.id === room.presentation?.moderatorId || sameName.streams > 0)
+			return fail('Это имя уже занято');
 		sameName.token = randomBytes(24).toString('hex');
 		emit(room);
 		return { ok: true, token: sameName.token };
 	}
 
 	if (room.phase !== 'lobby') return fail('Игра уже началась. Дождитесь следующей партии');
-	if (room.players.size >= MAX_PLAYERS) return fail('В комнате нет мест');
+	if (contestants(room).length >= MAX_PLAYERS) return fail('В комнате нет мест');
 
 	const player = newPlayer(clean);
 	room.players.set(player.id, player);
@@ -443,6 +463,8 @@ export function startGame(code: string, token: string | undefined): RoomResult {
 	if (!room) return fail('Комната не найдена');
 	if (!hostOf(room, token)) return fail('Начать игру может только ведущий');
 	if (room.phase !== 'lobby') return fail('Игра уже идёт');
+	if (room.presentation && !contestants(room).some(isPresent))
+		return fail('Дождитесь хотя бы одного игрока');
 	startQuestion(room, 0);
 	return { ok: true };
 }
@@ -456,6 +478,8 @@ export function submitAnswer(
 	if (!room) return fail('Комната не найдена');
 	const player = playerByToken(room, token);
 	if (!player) return fail('Вы не участвуете в этой игре');
+	if (room.presentation?.moderatorId === player.id)
+		return fail('Ведущий в этом режиме не отвечает');
 	if (room.paused) return fail('Игра на паузе');
 	if (room.phase !== 'question' || !room.endsAt) return fail('Сейчас нельзя отвечать');
 	if (Date.now() > room.endsAt + ANSWER_GRACE_MS) return fail('Время вышло');
@@ -553,7 +577,7 @@ export function resumeGame(code: string, token: string | undefined): RoomResult 
 	} else if (room.phase === 'countdown') {
 		room.startsAt = now + remaining;
 		room.timer = setTimeout(() => beginQuestion(room), remaining);
-	} else {
+	} else if (!room.presentation) {
 		room.nextAt = now + remaining;
 		room.timer = setTimeout(() => advance(room), remaining);
 	}
@@ -574,6 +598,7 @@ export function restartGame(code: string, token: string | undefined): RoomResult
 		player.answer = null;
 		player.gain = null;
 	}
+	if (room.presentation) room.presentation.history = [];
 	room.phase = 'lobby';
 	room.index = -1;
 	room.endsAt = null;
@@ -652,4 +677,82 @@ export function _resetForTest() {
 	for (const room of rooms.values()) clearTimer(room);
 	rooms.clear();
 	creations.clear();
+}
+
+/** Экран и отдельный ведущий не добавляются к числу голосующих. */
+function contestants(room: Room): Player[] {
+	return [...room.players.values()].filter((p) => p.id !== room.presentation?.moderatorId);
+}
+
+function captureRound(room: Room): ScreenRound {
+	const q = room.questions[room.index];
+	const key =
+		q.type === 'text'
+			? q.answers.slice(0, 1)
+			: q.type === 'multi'
+				? q.correct.map((i) => q.options[i])
+				: [q.options[q.correct]];
+	return {
+		index: room.index,
+		text: q.text,
+		key,
+		answers: contestants(room).map(({ id, name, answer }) => ({
+			id,
+			name,
+			selected: !answer
+				? []
+				: q.type === 'text'
+					? answer.text
+						? [answer.text]
+						: []
+					: (answer.options ?? (answer.option !== null ? [answer.option] : [])).map(
+							(i) => q.options[i]
+						)
+		}))
+	};
+}
+
+/** Ссылка на экран разрешает только чтение; токен ведущего на ТВ не передаётся. */
+export function screenView(code: string, key: string | null): ScreenView | null {
+	const room = rooms.get(code);
+	if (!room?.presentation || !key || room.presentation.key !== key) return null;
+	const { phase, paused, index } = room;
+	const q = room.questions[index];
+	const open = !paused && (phase === 'question' || phase === 'reveal');
+	const players =
+		phase === 'finished' || phase === 'lobby'
+			? contestants(room).map(({ id, name, score }) => ({ id, name, score }))
+			: [];
+	if (phase === 'finished') players.sort((a, b) => b.score - a.score);
+	return {
+		code,
+		title: room.quizTitle,
+		phase,
+		paused,
+		index,
+		total: room.questions.length,
+		now: Date.now(),
+		deadline: paused ? null : phase === 'question' ? room.endsAt : room.startsAt,
+		question:
+			open && q
+				? {
+						text: q.text,
+						kind: q.type ?? 'choice',
+						options: q.type === 'text' ? [] : q.options,
+						image: q.image ?? null
+					}
+				: null,
+		players,
+		round: !paused && phase === 'reveal' ? (room.presentation.history[index] ?? null) : null,
+		history: phase === 'finished' ? room.presentation.history : []
+	};
+}
+
+export function advancePresentedRound(code: string, token: string | undefined): RoomResult {
+	const room = rooms.get(code);
+	if (!room || !hostOf(room, token)) return fail('Только ведущий может продолжить');
+	if (!room.presentation || room.paused || room.phase !== 'reveal')
+		return fail('Сейчас нельзя продолжить');
+	advance(room);
+	return { ok: true };
 }

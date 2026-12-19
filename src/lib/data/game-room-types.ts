@@ -55,7 +55,12 @@ export interface RoomView {
 	/** Засчитываемые ответы вопроса с вводом — только на reveal */
 	correctAnswers: string[] | null;
 	players: PlayerView[];
+	/** Выделенный ведущий и экран показа. Обычная комната работает как раньше. */
+	presentation?: boolean;
 	you: {
+		/** Только у ведущего ТВ-комнаты: ключ просмотра, не токен игрока. */
+		screenKey?: string;
+		moderatorOnly?: boolean;
 		id: string;
 		isHost: boolean;
 		/** Выбранный вариант (вопрос с выбором) */
@@ -77,4 +82,5 @@ export type RoomAction =
 	| { type: 'answer'; option?: number; options?: number[]; text?: string }
 	| { type: 'pause' }
 	| { type: 'resume' }
-	| { type: 'restart' };
+	| { type: 'restart' }
+	| { type: 'next' };

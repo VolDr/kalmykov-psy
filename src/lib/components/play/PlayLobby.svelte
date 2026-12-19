@@ -55,7 +55,11 @@
 	</div>
 
 	{#if view.you.isHost}
-		<Button onclick={onstart} disabled={busy} class="w-full">Начать игру</Button>
+		<Button
+			onclick={onstart}
+			disabled={busy || (view.presentation && !view.players.length)}
+			class="w-full">Начать игру</Button
+		>
 	{:else}
 		<p class="text-center text-muted-foreground" aria-live="polite">
 			Ждём, пока ведущий начнёт игру…

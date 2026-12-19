@@ -1,6 +1,6 @@
-
 import type { RoomAction } from '#lib/data/game-room-types.js';
 import {
+	advancePresentedRound,
 	joinRoom,
 	normalizeCode,
 	pauseGame,
@@ -43,6 +43,8 @@ export const POST: RequestHandler = async ({ params, request, cookies, url }) =>
 			return respond(pauseGame(code, token));
 		case 'resume':
 			return respond(resumeGame(code, token));
+		case 'next':
+			return respond(advancePresentedRound(code, token));
 		case 'restart':
 			return respond(restartGame(code, token));
 		default:

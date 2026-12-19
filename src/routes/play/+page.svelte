@@ -29,6 +29,25 @@
 		быстрее верный ответ, тем больше очков.
 	</p>
 
+	<form class="mt-6 flex flex-wrap items-end gap-3" method="GET" action="/play">
+		<label
+			><span class="mb-1 block text-sm font-medium">Код комнаты</span>
+			<input
+				name="code"
+				required
+				minlength="5"
+				maxlength="5"
+				pattern="[A-HJ-NP-Za-hj-np-z2-9]+"
+				placeholder="5 знаков"
+				autocapitalize="characters"
+				spellcheck="false"
+				class="rounded-lg border-border px-3 py-2"
+			/>
+		</label>
+		<button class="rounded-lg border border-border px-3 py-2" type="submit">Войти по коду</button>
+		{#if data.joinError}<p class="text-destructive" role="alert">{data.joinError}</p>{/if}
+	</form>
+
 	<form
 		method="POST"
 		action="?/create"
@@ -55,6 +74,13 @@
 			/>
 		</label>
 
+		<label class="flex items-start gap-3 rounded-xl border border-border p-4">
+			<input type="checkbox" name="presentation" value="tv" class="mt-1" />
+			<span
+				><strong>Вести на телевизоре</strong><br />Я веду, а участники отвечают с телефонов. После
+				раунда на экране видны имена и ответы.</span
+			>
+		</label>
 		{#if form?.error}
 			<p class="text-sm text-destructive" role="alert">{form.error}</p>
 		{/if}

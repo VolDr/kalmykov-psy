@@ -1,0 +1,24 @@
+import type { RoomPhase, RoomView } from './game-room-types.js';
+
+export interface ScreenRound {
+	index: number;
+	text: string;
+	key: string[];
+	answers: { id: string; name: string; selected: string[] }[];
+}
+
+export interface ScreenView {
+	code: string;
+	title: string;
+	phase: RoomPhase;
+	paused: boolean;
+	index: number;
+	total: number;
+	question: RoomView['question'];
+	deadline: number | null;
+	now: number;
+	/** Only lobby/final, never a live vote feed. */
+	players: { id: string; name: string; score: number }[];
+	round: ScreenRound | null;
+	history: ScreenRound[];
+}

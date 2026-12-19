@@ -55,7 +55,9 @@
 			{#if view.you.isHost}
 				<PauseButton {onpause} {busy} />
 			{/if}
-			{#if revealed}
+			{#if revealed && view.presentation}
+				<span>Обсуждение ответов</span>
+			{:else if revealed}
 				<span aria-live="off">
 					{isLast ? 'Итоги' : 'Дальше'} через
 					<span class="font-semibold text-foreground tabular-nums">{seconds}</span>
@@ -84,7 +86,11 @@
 	{/if}
 
 	{#key view.index}
-		{#if isText}
+		{#if view.you.moderatorOnly}
+			<p class="text-muted-foreground">
+				{revealed ? 'Ответы участников показаны на ТВ.' : 'Участники отвечают с телефонов.'}
+			</p>
+		{:else if isText}
 			<TextAnswerForm
 				submitted={view.you.answerText}
 				locked={revealed}
@@ -122,7 +128,7 @@
 	{/key}
 
 	<p class="min-h-6 text-center text-muted-foreground" aria-live="polite">
-		{#if revealed}
+		{#if revealed && !view.you.moderatorOnly}
 			{verdict}
 		{:else if answered}
 			Ответ принят. Ждём остальных…
