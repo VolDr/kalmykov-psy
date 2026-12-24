@@ -1,6 +1,8 @@
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../..';
 import * as schema from '../../db/schema';
+import { isReviewChoice } from '#lib/data/translation-reconciliation.js';
+import { expertChangeError } from '#lib/data/translation-expert.js';
 import type {
 	TranslationChange,
 	TranslationEntry,
@@ -58,11 +60,26 @@ export async function saveChanges(docId: number, changes: TranslationChange[], m
 	return db.transaction(async (tx) => {
 		// Блокировка документа также защищает ещё не существующие строки и исключает
 		// взаимные блокировки пачек с разным порядком пунктов.
-		await tx
-			.select({ id: schema.translationDocs.id })
+		const [doc] = await tx
+			.select({
+				id: schema.translationDocs.id,
+				kind: schema.translationDocs.kind,
+				items: schema.translationDocs.items
+			})
 			.from(schema.translationDocs)
 			.where(eq(schema.translationDocs.id, docId))
 			.for('update');
+		if (!doc) throw new Error('Документ не найден');
+		if (doc.kind === 'expert-admin') throw new Error('По этой ссылке доступны только комментарии');
+		if (
+			doc.kind === 'review' &&
+			changes.some((change) => change.field === 'translation' && !isReviewChoice(change.value))
+		)
+			throw new Error('Неизвестный вариант перевода');
+		if (doc.kind === 'expert') {
+			const problem = changes.map((change) => expertChangeError(change, doc.items)).find(Boolean);
+			if (problem) throw new Error(problem);
+		}
 		const results: TranslationSaveResult[] = [];
 		for (const change of changes) {
 			const column = change.field;
@@ -188,7 +205,7 @@ async function logEdit(
 
 // --- Админка ---
 
-export async function listDocs() {
+export async function listDocs(id?: number) {
 	return db
 		.select({
 			id: schema.translationDocs.id,
@@ -197,14 +214,22 @@ export async function listDocs() {
 			items: schema.translationDocs.items
 		})
 		.from(schema.translationDocs)
+		.where(
+			and(
+				eq(schema.translationDocs.kind, 'translation'),
+				id === undefined ? undefined : eq(schema.translationDocs.id, id)
+			)
+		)
 		.orderBy(asc(schema.translationDocs.id));
 }
 
-export async function listEvents(docId: number, limit = 300) {
+export async function listEvents(docId: number | number[], limit = 300) {
 	return db
 		.select()
 		.from(schema.translationEvents)
-		.where(eq(schema.translationEvents.docId, docId))
+		.where(typeof docId === 'number'
+			? eq(schema.translationEvents.docId, docId)
+			: inArray(schema.translationEvents.docId, docId))
 		.orderBy(desc(schema.translationEvents.id))
 		.limit(limit);
 }

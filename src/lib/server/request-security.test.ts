@@ -68,6 +68,15 @@ describe('central administrative guard', () => {
 });
 
 describe('public request budgets', () => {
+	it.each(['/translate/[token]/state', '/translate/[token]/avatar/[slot]'])(
+		'rate limits live reconciliation route %s',
+		async (route) => {
+			mocks.consume.mockResolvedValue({ allowed: false, retryAfter: 37 });
+			expect(
+				(await protectRequest(event('/translate/link/state', 'GET', undefined, route)))?.status
+			).toBe(429);
+		}
+	);
 	it.each([
 		'/api/subscribe',
 		'/api/analytics',

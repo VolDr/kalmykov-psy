@@ -223,6 +223,7 @@
 						{item}
 							sourceLang={backTranslation ? 'ru' : 'en'}
 							translationLang={backTranslation ? 'en' : 'ru'}
+							showShortcut={!backTranslation}
 						position={current - offset + 1}
 						total={items.length}
 						hasPrev={current > 0}

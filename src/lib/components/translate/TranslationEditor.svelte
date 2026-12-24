@@ -16,7 +16,10 @@
 		hasPrev,
 		hasNext,
 		onprev,
-		onnext
+		onnext,
+		sourceLang = 'en',
+		translationLang = 'ru',
+		showShortcut = true
 	}: {
 		item: TranslationItem;
 		position: number;
@@ -28,6 +31,9 @@
 		hasNext: boolean;
 		onprev: () => void;
 		onnext: () => void;
+		sourceLang?: 'ru' | 'en';
+		translationLang?: 'ru' | 'en';
+		showShortcut?: boolean;
 	} = $props();
 
 	const fieldClass =
@@ -39,13 +45,22 @@
 <article aria-labelledby="tr-item-label" class="space-y-6">
 	<div>
 		<p class="mb-3 flex items-baseline justify-between gap-4 text-sm text-muted-foreground">
-			<span id="tr-item-label" class="font-medium text-navy">{item.label}</span>
+			<span
+				id="tr-item-label"
+				class={sourceLang === 'ru' ? 'font-semibold text-foreground' : 'font-medium text-navy'}
+				>{item.label}</span
+			>
 			<span class="tabular-nums">{position} из {total}</span>
 		</p>
 		<!-- Оригинал нельзя выделить и скопировать: select-none + обработчики на странице -->
 		<p
-			lang="en"
-			class="rounded-2xl bg-[#f6f4ef] px-5 py-5 text-md leading-relaxed text-navy select-none [-webkit-touch-callout:none] sm:px-6 sm:text-lg"
+			lang={sourceLang}
+			class={cn(
+				'leading-relaxed select-none [-webkit-touch-callout:none]',
+				sourceLang === 'ru'
+					? 'rounded-xl bg-muted/50 px-5 py-4 text-foreground'
+					: 'text-md rounded-2xl bg-[#f6f4ef] px-5 py-5 text-navy sm:px-6 sm:text-lg'
+			)}
 			oncontextmenu={(event) => event.preventDefault()}
 		>
 			{item.source}
@@ -53,10 +68,12 @@
 	</div>
 
 	<label class="block">
-		<span class="mb-2 block text-sm font-medium text-navy">Перевод</span>
+		<span class="mb-2 block text-sm font-medium text-navy"
+			>{translationLang === 'en' ? 'Перевод на английский' : 'Перевод'}</span
+		>
 		<textarea
 			id="tr-translation"
-			lang="ru"
+			lang={translationLang}
 			class={cn(fieldClass, 'min-h-28')}
 			maxlength={TRANSLATION_MAX_LENGTH}
 			value={translation}
@@ -84,9 +101,11 @@
 		<button type="button" class={navClass} onclick={onprev} disabled={!hasPrev}>
 			<span aria-hidden="true">←</span> Назад
 		</button>
-		<span class="hidden text-xs text-muted-foreground sm:inline">
-			Ctrl + Enter — следующий пункт
-		</span>
+		{#if showShortcut}
+			<span class="hidden text-xs text-muted-foreground sm:inline">
+				Ctrl + Enter — следующий пункт
+			</span>
+		{/if}
 		<button type="button" class={navClass} onclick={onnext} disabled={!hasNext}>
 			Дальше <span aria-hidden="true">→</span>
 		</button>

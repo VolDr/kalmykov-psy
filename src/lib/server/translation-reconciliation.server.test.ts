@@ -24,12 +24,14 @@ import {
 	updateReviewerProfile,
 	validateReviewerProfile
 } from './translation-reconciliation.server';
-import { getEntries, getDocByToken, listDocs, saveChanges } from './translations.server';
+import { getEntries, getDocByToken, listDocs, listEvents, saveChanges } from './translations.server';
 import { POST as publicSave } from '../../routes/translate/[token]/save/+server';
 import { load as publicLoad } from '../../routes/translate/[token]/+page.server';
 import { GET as reviewState } from '../../routes/translate/[token]/state/+server';
 import { GET as reviewAvatar } from '../../routes/translate/[token]/avatar/[slot]/+server';
 import { POST as finalSave } from '../../routes/admin/translations/review/[id]/save/+server';
+import { GET as expertExport } from '../../routes/admin/translations/review/[id]/expert-results.csv/+server';
+import { GET as translationExport } from '../../routes/admin/translations/export.csv/+server';
 import { actions } from '../../routes/admin/translations/+page.server';
 import { POST as commentPost } from '../../routes/translate/[token]/comments/+server';
 import { createBackTranslation, getBackTranslation, regenerateBackTranslationToken } from './translation-back.server';
@@ -71,6 +73,13 @@ const publicEvent = (token: string, changes: unknown[] = []) => ({
 	}),
 	setHeaders: vi.fn()
 });
+const csvEvent = (stage: string, id = sourceId, reviewId?: number) => {
+	const url = new URL('https://example.test/admin/translations/export.csv');
+	url.searchParams.set('stage', stage);
+	url.searchParams.set('sourceId', String(id));
+	if (reviewId !== undefined) url.searchParams.set('reviewId', String(reviewId));
+	return { url, locals: { user: { id: 'admin' } } };
+};
 
 beforeAll(async () => {
 	for (const file of [
@@ -403,14 +412,21 @@ describe('back translation from the final wording', () => {
 		const back = (await getBackTranslation(sourceId, review.id))!;
 		expect(back.items.every((item) => item.source === review.variantB[item.key])).toBe(true);
 	});
-	it('keeps one frozen source and preserves answers on repeated creation', async () => {
+	it('loads the latest wording from the same link and preserves answers', async () => {
 		const review = await finalizedRound();
 		const id = await createBackTranslation(sourceId, review.id);
+		const before = (await getBackTranslation(sourceId, review.id))!;
 		await saveChanges(id, [change('Back translated wording')], meta);
 		await saveChanges(review.finalDocId, [change('Новый итог', 1)], meta);
+		const data = await publicLoad(publicEvent(before.token) as never);
+		expect(data).toMatchObject({
+			items: expect.arrayContaining([expect.objectContaining({ key: '1', source: 'Новый итог' })]),
+			entries: { '1': { translation: 'Back translated wording' } }
+		});
 		expect(await createBackTranslation(sourceId, review.id)).toBe(id);
 		const back = (await getBackTranslation(sourceId, review.id))!;
-		expect(back.items.find((item) => item.key === '1')?.source).toBe('Итоговая формулировка 1');
+		expect(back.token).toBe(before.token);
+		expect(back.items.find((item) => item.key === '1')?.source).toBe('Новый итог');
 		expect(back.entries['1'].translation).toBe('Back translated wording');
 		expect(await getBackTranslation(sourceId + 1000, review.id)).toBeNull();
 	});
@@ -442,6 +458,42 @@ describe('back translation from the final wording', () => {
 	});
 });
 
+describe('translation CSV downloads', () => {
+	it('downloads the latest saved forward translation and comments for the selected source', async () => {
+		const event = csvEvent('forward');
+		await expect(translationExport({ ...event, locals: {} } as never)).rejects.toMatchObject({
+			status: 404
+		});
+		await saveChanges(sourceId, [change('Комментарий; с "кавычками"\nи новой строкой', 0, 'comment')], meta);
+		const response = await translationExport(event as never);
+		expect(response.headers.get('content-disposition')).toContain(`pryamoy-perevod-${sourceId}.csv`);
+		const bytes = new Uint8Array(await response.arrayBuffer());
+		expect(Array.from(bytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+		const csv = new TextDecoder().decode(bytes);
+		expect(csv).toContain('Исходный текст (английский);Перевод (русский);Комментарий переводчика');
+		expect(csv).toContain(';First: 1;"Комментарий; с ""кавычками""\nи новой строкой"\r\n');
+		expect(csv).not.toContain(sourceToken);
+	});
+
+	it('downloads the back translator’s comments with the saved Russian wording', async () => {
+		const review = await round();
+		const event = csvEvent('back', sourceId, review.id);
+		await expect(translationExport(event as never)).rejects.toMatchObject({ status: 404 });
+		await saveChanges(review.finalDocId, review.items.map((item) => ({
+			...change(`Русский итог ${item.key}`), key: item.key
+		})), meta);
+		const backId = await createBackTranslation(sourceId, review.id);
+		await saveChanges(backId, [change('English back translation'), change('=Заметка переводчика', 0, 'comment')], meta);
+		await saveChanges(review.finalDocId, [change('Уточнённый русский итог', 1)], meta);
+		const response = await translationExport(event as never);
+		expect(response.headers.get('content-disposition')).toContain(`obratnyj-perevod-${review.id}.csv`);
+		const csv = await response.text();
+		expect(csv).toContain('Исходный текст (русский);Перевод (английский);Комментарий переводчика');
+		expect(csv).toContain(";Уточнённый русский итог;English back translation;'=Заметка переводчика\r\n");
+		await expect(translationExport(csvEvent('forward', backId) as never)).rejects.toMatchObject({ status: 404 });
+	});
+});
+
 describe('reconciliation comment threads', () => {
 	const commentEvent = (token: string, body: unknown) => ({
 		params: { token },
@@ -456,6 +508,30 @@ describe('reconciliation comment threads', () => {
 		return { status: response.status, body: await response.json() };
 	};
 	const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+	it('downloads the discussion and selected wordings before all items are agreed', async () => {
+		const review = await round();
+		const [a, b] = review.participants;
+		await updateReviewerProfile(sourceId, review.id, 1, { name: 'Анна', avatar: '' });
+		await updateReviewerProfile(sourceId, review.id, 2, { name: 'Борис', avatar: '' });
+		await saveChanges(a.docId, [change('a')], meta);
+		await saveChanges(b.docId, [change('b')], meta);
+		await saveChanges(review.finalDocId, [change('Комментарий администратора', 0, 'comment')], meta);
+		await post(a.token, { op: 'add', id: id(1), itemKey: '1', body: 'Комментарий Анны' });
+		await post(b.token, { op: 'add', id: id(2), itemKey: '1', body: 'Ответ Бориса' });
+		await post(a.token, { op: 'add', id: id(3), itemKey: '1', body: 'Удалённая реплика' });
+		await post(a.token, { op: 'delete', id: id(3) });
+
+		const response = await translationExport(csvEvent('review', sourceId, review.id) as never);
+		const csv = await response.text();
+		expect(response.headers.get('content-disposition')).toContain(`soglasovanie-${review.id}.csv`);
+		expect(csv).toContain('Выбор участника 1 (Анна);Выбор участника 2 (Борис);Обсуждение');
+		expect(csv).toContain(`;First: 1;${review.variantB['1']};First: 1;${review.variantB['1']};`);
+		expect(csv).toContain('"Анна: Комментарий Анны\nБорис: Ответ Бориса";;Комментарий администратора\r\n');
+		expect(csv).not.toContain('Удалённая реплика');
+		expect(csv).not.toContain(a.token);
+		await expect(translationExport(csvEvent('review', 999999, review.id) as never)).rejects.toMatchObject({ status: 404 });
+	});
 
 	it('keeps several comments per person in the order they were added', async () => {
 		const review = await round();
@@ -543,6 +619,7 @@ describe('expert discussion with a separate administrator link', () => {
 		return { review, expert: (await listExperts(sourceId, review.id))[0] };
 	}
 	const post = (token: string, body: unknown) => commentPost({
+		getClientAddress: () => '127.0.0.1',
 		params: { token }, request: new Request(`https://example.test/translate/${token}/comments`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
 	} as never);
 	it('uses the reviewer profile for admin and the expert initial, without leaking the admin token', async () => {
@@ -584,6 +661,12 @@ describe('expert discussion with a separate administrator link', () => {
 		const deleted = await (await reviewState(publicEvent(expert.adminToken!) as never)).json();
 		expect(deleted.discussion.comments.map((entry: { body: string }) => entry.body)).toEqual([adminMessage.body]);
 		expect((await post(expert.token, expertMessage)).status).toBe(409);
+		const events = await listEvents([expert.docId, expert.adminDocId!]);
+		expect(events.map(({ docId, field, oldValue, newValue }) => [docId, field, oldValue, newValue])).toEqual([
+			[expert.docId, 'comment', expertMessage.body, ''],
+			[expert.adminDocId, 'comment', '', adminMessage.body],
+			[expert.docId, 'comment', '', expertMessage.body]
+		]);
 	});
 	it('blocks rating changes through the administrator link and isolates conversations', async () => {
 		const { review, expert } = await setup();
@@ -595,6 +678,41 @@ describe('expert discussion with a separate administrator link', () => {
 		const other = await (await reviewState(publicEvent(second.token) as never)).text();
 		expect(other).not.toContain('Только в моём обсуждении');
 		expect((await post(expert.token, { op: 'add', id: crypto.randomUUID(), itemKey: 'unknown', body: 'x' })).status).toBe(400);
+	});
+	it('downloads both rounds and the saved discussion with metrics for the current wording', async () => {
+		const { review, expert } = await setup();
+		const event = {
+			params: { id: String(review.id) },
+			url: new URL(`https://example.test/admin/translations/review/${review.id}/expert-results.csv?sourceId=${sourceId}`),
+			locals: { user: { id: 'admin' } }
+		};
+		await expect(expertExport({ ...event, locals: {} } as never)).rejects.toMatchObject({ status: 404 });
+		await expect(expertExport({
+			...event, url: new URL('?sourceId=999999', event.url)
+		} as never)).rejects.toMatchObject({ status: 404 });
+
+		await publicSave(publicEvent(expert.token, [change('unclear'), { ...change('2'), key: '1/relevance' }]) as never);
+		const firstMessage = { op: 'add', id: crypto.randomUUID(), itemKey: '1', body: 'Уточнить; «слово»' };
+		await post(expert.token, firstMessage);
+		const removed = { ...firstMessage, id: crypto.randomUUID(), body: 'Удалённое сообщение' };
+		await post(expert.token, removed);
+		await post(expert.token, { op: 'delete', id: removed.id });
+		await saveChanges(review.finalDocId, [change('Уточнённая формулировка', 1)], meta);
+		const repeatId = await createExpertRepeatLink(sourceId, review.id, expert.personId);
+		const repeat = (await listExperts(sourceId, review.id)).find(({ id }) => id === repeatId)!;
+		await publicSave(publicEvent(repeat.token, [change('clear'), { ...change('4'), key: '1/relevance' }]) as never);
+		await post(repeat.adminToken!, { ...firstMessage, id: crypto.randomUUID(), body: 'Обновил формулировку' });
+
+		const response = await expertExport(event as never);
+		expect(response.headers.get('content-disposition')).toContain(`attachment; filename="ekspertnaya-otsenka-${review.id}.csv"`);
+		const bytes = new Uint8Array(await response.arrayBuffer());
+		expect(Array.from(bytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+		const csv = new TextDecoder().decode(bytes);
+		expect(csv).toContain(`Русский итог 1;Елена;первая оценка;Неясна;2;"Елена: Уточнить; «слово»";1;Поведенческое избегание;Предыдущий раунд;;;${expert.personId}\r\n`);
+		expect(csv).toContain(`Уточнённая формулировка;Елена;повторная №${repeatId};Понятна;4;Андрей: Обновил формулировку;1;Поведенческое избегание;Текущая формулировка;100%;100%;${expert.personId}\r\n`);
+		expect(csv).not.toContain(removed.body);
+		expect(csv).not.toContain(expert.token);
+		expect(csv).not.toContain(repeat.adminToken);
 	});
 	it('keeps existing remarks and proposed wording through the migration, once', async () => {
 		const { expert } = await setup();
@@ -644,11 +762,13 @@ describe('expert review of the final wording', () => {
 		expect(expert.items.find((item) => item.key === 'format')?.source).toBe(
 			[1, 2, 3, 4, 5, 6].map((n) => `${n} — Итог option${n}`).join('\n')
 		);
+		await pg.query('UPDATE translation_docs SET guide = $1 WHERE id = $2', ['Старый брифинг', expert.docId]);
 		const data = await publicLoad(publicEvent(expert.token) as never) as {
 			kind: string; guide: string; reconciliation: unknown; items: TranslationItem[];
 		};
 		expect(data.kind).toBe('expert');
-		expect(data.guide).toContain('Релевантность');
+		expect(data.guide).toContain('2 — отчасти релевантен; 3 — в значительной мере релевантен; 4 — высоко релевантен.');
+		expect(data.guide).toContain('Если неясна, предложите, как её переписать.');
 		expect(data.reconciliation).toBeNull();
 		expect(JSON.stringify(data)).not.toContain(review.items[1].source);
 		expect(JSON.stringify(data)).not.toContain(review.participants[0].token);

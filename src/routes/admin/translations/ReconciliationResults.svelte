@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount, untrack, type Snippet } from 'svelte';
 	import { beforeNavigate } from '$app/navigation';
 	import { groupReviewItems } from '#lib/data/translation-review-groups.js';
 	import { exportReconciledMarkdown } from '#lib/data/translation-reconciliation-export.js';
@@ -18,6 +18,7 @@
 	import { reviewChoiceLabel, reviewOptionOrder } from '#lib/data/translation-review-order.js';
 	import BackTranslationPanel from './BackTranslationPanel.svelte';
 	import ExpertPanel from './ExpertPanel.svelte';
+	import TranslationCsvDownload from './TranslationCsvDownload.svelte';
 	import { buildExpertItems, type ExpertResult } from '#lib/data/translation-expert.js';
 	import type { PageData } from './$types';
 	let {
@@ -25,13 +26,15 @@
 		sourceId,
 		backTranslation = null,
 		origin = '',
-		experts = []
+		experts = [],
+		overview
 	}: {
 		review: AdminReconciliation;
 		sourceId: number;
 		backTranslation?: PageData['backTranslation'];
 		origin?: string;
 		experts?: ExpertResult[];
+		overview?: Snippet;
 	} = $props();
 	let final = $state<Record<string, TranslationEntry>>(untrack(() => ({ ...review.finalEntries })));
 	let navigationProblem = $state('');
@@ -142,170 +145,187 @@
 	onvisibilitychange={() => document.visibilityState === 'hidden' && saver.flush()}
 />
 
-<section class="space-y-4" aria-label="Результаты согласования">
-	{#if navigationProblem}<p role="alert" class="text-sm text-destructive">
-			{navigationProblem}
-		</p>{/if}
-	<div class="flex flex-wrap items-center justify-between gap-3">
-		<div>
-			<h3 class="text-lg font-semibold">Общий перевод</h3>
-			<p class="mt-1 text-sm text-muted-foreground">
-				Готово {ready} из {review.items.length}. Совпавший выбор подставляется автоматически.
-				Разногласия можно разрешить вручную.
-			</p>
-		</div>
-		<button
-			type="button"
-			onclick={download}
-			disabled={ready !== review.items.length || saver.unsyncedCount > 0}
-			class="min-h-11 rounded-lg border border-border px-4 py-2 text-sm disabled:opacity-50"
-			>Скачать итог .md</button
-		>
-	</div>
-	<p role="status" class="text-sm text-muted-foreground">
-		{saver.status === 'saved'
-			? 'Ручные правки сохранены'
-			: saver.status === 'error'
-				? `${saver.error || 'Проверьте конфликты'}. ${saver.storedLocally ? 'Черновики сохранены в браузере.' : 'Не закрывайте страницу.'}`
-				: 'Сохраняем ручные правки…'}
-	</p>
-	{#each saver.conflicts as conflict (conflict.operationId)}
-		<section
-			class="space-y-3 rounded-xl border border-destructive/30 bg-card p-4"
-			aria-label="Конфликт итогового текста"
-		>
-			<p role="alert" class="font-medium">
-				{review.items.find((item) => item.key === conflict.key)?.label}: итог изменён в другой
-				вкладке
-			</p>
-			<p class="text-sm whitespace-pre-wrap">Сохранено: {conflict.serverValue || '(пусто)'}</p>
-			<p class="text-sm whitespace-pre-wrap">Ваш черновик: {conflict.localValue || '(пусто)'}</p>
-			<div class="flex flex-wrap gap-3">
+{#if navigationProblem}
+	<p role="alert" class="text-sm text-destructive">{navigationProblem}</p>
+{/if}
+
+<details class="rounded-xl border border-border bg-card">
+	<summary
+		class="min-h-11 cursor-pointer rounded-xl px-5 py-3 text-lg font-semibold hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring"
+	>
+		Согласование перевода · {review.title}
+	</summary>
+	<div class="space-y-6 px-5 pt-2 pb-5">
+		<TranslationCsvDownload stage="review" {sourceId} reviewId={review.id} />
+		{@render overview?.()}
+		<section class="space-y-4" aria-label="Результаты согласования">
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<div>
+					<h3 class="text-lg font-semibold">Общий перевод</h3>
+					<p class="mt-1 text-sm text-muted-foreground">
+						Готово {ready} из {review.items.length}. Совпавший выбор подставляется автоматически.
+						Разногласия можно разрешить вручную.
+					</p>
+				</div>
 				<button
 					type="button"
-					onclick={() => resolveConflict(conflict.operationId, 'server')}
-					class="min-h-11 rounded-lg border border-border px-3 text-sm">Оставить сохранённый</button
-				><button
-					type="button"
-					onclick={() => resolveConflict(conflict.operationId, 'local')}
-					class="min-h-11 rounded-lg border border-border px-3 text-sm">Сохранить мой</button
+					onclick={download}
+					disabled={ready !== review.items.length || saver.unsyncedCount > 0}
+					class="min-h-11 rounded-lg border border-border px-4 py-2 text-sm disabled:opacity-50"
+					>Скачать итог .md</button
 				>
 			</div>
-		</section>
-	{/each}
-	<div class="overflow-x-auto rounded-xl border border-border">
-		<table class="w-full min-w-[40rem] text-left text-sm">
-			<thead class="bg-muted/40"
-				><tr
-					><th class="p-3">Пункт</th><th class="p-3">{first?.profile.name ?? 'Участник 1'}</th><th
-						class="p-3">{second?.profile.name ?? 'Участник 2'}</th
-					><th class="p-3">Итог</th></tr
-				></thead
-			>{#each sections as section, sectionIndex (section.scale?.id ?? `general-${sectionIndex}`)}<tbody
-					class="divide-y divide-border border-t border-border"
+			<p role="status" class="text-sm text-muted-foreground">
+				{saver.status === 'saved'
+					? 'Ручные правки сохранены'
+					: saver.status === 'error'
+						? `${saver.error || 'Проверьте конфликты'}. ${saver.storedLocally ? 'Черновики сохранены в браузере.' : 'Не закрывайте страницу.'}`
+						: 'Сохраняем ручные правки…'}
+			</p>
+			{#each saver.conflicts as conflict (conflict.operationId)}
+				<section
+					class="space-y-3 rounded-xl border border-destructive/30 bg-card p-4"
+					aria-label="Конфликт итогового текста"
 				>
-					{#if section.scale}
-						<tr class="bg-primary/5"
-							><th colspan="4" scope="colgroup" class="p-3 font-normal"
-								><span class="block font-semibold text-foreground"
-									>Шкала {section.number}. {section.scale.title}</span
-								><span class="mt-1 block text-xs text-muted-foreground"
-									>Пункты {section.scale.itemKeys.join(', ')}. {section.scale.definition}</span
-								></th
+					<p role="alert" class="font-medium">
+						{review.items.find((item) => item.key === conflict.key)?.label}: итог изменён в другой
+						вкладке
+					</p>
+					<p class="text-sm whitespace-pre-wrap">Сохранено: {conflict.serverValue || '(пусто)'}</p>
+					<p class="text-sm whitespace-pre-wrap">
+						Ваш черновик: {conflict.localValue || '(пусто)'}
+					</p>
+					<div class="flex flex-wrap gap-3">
+						<button
+							type="button"
+							onclick={() => resolveConflict(conflict.operationId, 'server')}
+							class="min-h-11 rounded-lg border border-border px-3 text-sm"
+							>Оставить сохранённый</button
+						><button
+							type="button"
+							onclick={() => resolveConflict(conflict.operationId, 'local')}
+							class="min-h-11 rounded-lg border border-border px-3 text-sm">Сохранить мой</button
+						>
+					</div>
+				</section>
+			{/each}
+			<div class="overflow-x-auto rounded-xl border border-border">
+				<table class="w-full min-w-[40rem] text-left text-sm">
+					<thead class="bg-muted/40"
+						><tr
+							><th class="p-3">Пункт</th><th class="p-3">{first?.profile.name ?? 'Участник 1'}</th
+							><th class="p-3">{second?.profile.name ?? 'Участник 2'}</th><th class="p-3">Итог</th
 							></tr
+						></thead
+					>{#each sections as section, sectionIndex (section.scale?.id ?? `general-${sectionIndex}`)}<tbody
+							class="divide-y divide-border border-t border-border"
 						>
-					{/if}
-					{#each section.rows as row (row.item.key)}
-						<tr class="align-top"
-							><th class="p-3 font-medium">{row.item.label}</th><td class="max-w-64 p-3"
-								><p>
-									{reviewChoiceLabel(
-										review.id,
-										row.item.key,
-										first?.entries[row.item.key]?.translation ?? ''
-									)}
-								</p>
-								{#each first ? commentsOf(review.comments, first.slot, row.item.key) : [] as text, index (index)}<p
-										class="mt-1 text-xs whitespace-pre-wrap text-muted-foreground"
-									>
-										{text}
-									</p>{/each}</td
-							><td class="max-w-64 p-3"
-								><p>
-									{reviewChoiceLabel(
-										review.id,
-										row.item.key,
-										second?.entries[row.item.key]?.translation ?? ''
-									)}
-								</p>
-								{#each second ? commentsOf(review.comments, second.slot, row.item.key) : [] as text, index (index)}<p
-										class="mt-1 text-xs whitespace-pre-wrap text-muted-foreground"
-									>
-										{text}
-									</p>{/each}</td
-							><td class="max-w-md p-3"
-								><p class="mb-2 text-xs text-muted-foreground">{statuses[row.status]}</p>
-								<p class="leading-relaxed whitespace-pre-wrap">
-									{row.text || 'Итог пока не выбран'}
-								</p>
-								<details class="mt-3">
-									<summary class="min-h-11 cursor-pointer py-2 font-medium">Уточнить итог</summary>
-									<div class="mt-2 space-y-3">
-										<dl class="space-y-3 rounded-lg bg-muted/40 p-3">
-											<div>
-												<dt class="font-medium">Вариант 1</dt>
-												<dd class="mt-1 whitespace-pre-wrap">{row.options[0]}</dd>
-											</div>
-											<div>
-												<dt class="font-medium">Вариант 2</dt>
-												<dd class="mt-1 whitespace-pre-wrap">{row.options[1]}</dd>
-											</div>
-										</dl>
-										<div class="flex flex-wrap gap-2">
-											<button
-												type="button"
-												onclick={() => change(row.item.key, 'translation', row.options[0])}
-												class="min-h-11 rounded-lg border border-border px-3"
-												>Взять вариант 1</button
-											><button
-												type="button"
-												onclick={() => change(row.item.key, 'translation', row.options[1])}
-												class="min-h-11 rounded-lg border border-border px-3"
-												>Взять вариант 2</button
-											>
-										</div>
-										<label class="block"
-											>Итоговая формулировка<textarea
-												value={final[row.item.key]?.translation ?? ''}
-												placeholder={row.text || 'Свой общий вариант'}
-												maxlength={TRANSLATION_MAX_LENGTH}
-												oninput={(event) =>
-													change(row.item.key, 'translation', event.currentTarget.value)}
-												rows="4"
-												class="mt-1 block w-full rounded-lg border border-border bg-card p-3 text-sm"
-											></textarea></label
-										><label class="block"
-											>Комментарий к итогу<textarea
-												value={final[row.item.key]?.comment ?? ''}
-												maxlength={TRANSLATION_MAX_LENGTH}
-												oninput={(event) =>
-													change(row.item.key, 'comment', event.currentTarget.value)}
-												rows="2"
-												class="mt-1 block w-full rounded-lg border border-border bg-card p-3 text-sm"
-											></textarea></label
-										>
-										<p class="text-xs text-muted-foreground">
-											Пустое поле возвращает автоматический итог по ответам участников.
+							{#if section.scale}
+								<tr class="bg-primary/5"
+									><th colspan="4" scope="colgroup" class="p-3 font-normal"
+										><span class="block font-semibold text-foreground"
+											>Шкала {section.number}. {section.scale.title}</span
+										><span class="mt-1 block text-xs text-muted-foreground"
+											>Пункты {section.scale.itemKeys.join(', ')}. {section.scale.definition}</span
+										></th
+									></tr
+								>
+							{/if}
+							{#each section.rows as row (row.item.key)}
+								<tr class="align-top"
+									><th class="p-3 font-medium">{row.item.label}</th><td class="max-w-64 p-3"
+										><p>
+											{reviewChoiceLabel(
+												review.id,
+												row.item.key,
+												first?.entries[row.item.key]?.translation ?? ''
+											)}
 										</p>
-									</div>
-								</details>
-							</td></tr
-						>
-					{/each}
-				</tbody>{/each}
-		</table>
+										{#each first ? commentsOf(review.comments, first.slot, row.item.key) : [] as text, index (index)}<p
+												class="mt-1 text-xs whitespace-pre-wrap text-muted-foreground"
+											>
+												{text}
+											</p>{/each}</td
+									><td class="max-w-64 p-3"
+										><p>
+											{reviewChoiceLabel(
+												review.id,
+												row.item.key,
+												second?.entries[row.item.key]?.translation ?? ''
+											)}
+										</p>
+										{#each second ? commentsOf(review.comments, second.slot, row.item.key) : [] as text, index (index)}<p
+												class="mt-1 text-xs whitespace-pre-wrap text-muted-foreground"
+											>
+												{text}
+											</p>{/each}</td
+									><td class="max-w-md p-3"
+										><p class="mb-2 text-xs text-muted-foreground">{statuses[row.status]}</p>
+										<p class="leading-relaxed whitespace-pre-wrap">
+											{row.text || 'Итог пока не выбран'}
+										</p>
+										<details class="mt-3">
+											<summary class="min-h-11 cursor-pointer py-2 font-medium"
+												>Уточнить итог</summary
+											>
+											<div class="mt-2 space-y-3">
+												<dl class="space-y-3 rounded-lg bg-muted/40 p-3">
+													<div>
+														<dt class="font-medium">Вариант 1</dt>
+														<dd class="mt-1 whitespace-pre-wrap">{row.options[0]}</dd>
+													</div>
+													<div>
+														<dt class="font-medium">Вариант 2</dt>
+														<dd class="mt-1 whitespace-pre-wrap">{row.options[1]}</dd>
+													</div>
+												</dl>
+												<div class="flex flex-wrap gap-2">
+													<button
+														type="button"
+														onclick={() => change(row.item.key, 'translation', row.options[0])}
+														class="min-h-11 rounded-lg border border-border px-3"
+														>Взять вариант 1</button
+													><button
+														type="button"
+														onclick={() => change(row.item.key, 'translation', row.options[1])}
+														class="min-h-11 rounded-lg border border-border px-3"
+														>Взять вариант 2</button
+													>
+												</div>
+												<label class="block"
+													>Итоговая формулировка<textarea
+														value={final[row.item.key]?.translation ?? ''}
+														placeholder={row.text || 'Свой общий вариант'}
+														maxlength={TRANSLATION_MAX_LENGTH}
+														oninput={(event) =>
+															change(row.item.key, 'translation', event.currentTarget.value)}
+														rows="4"
+														class="mt-1 block w-full rounded-lg border border-border bg-card p-3 text-sm"
+													></textarea></label
+												><label class="block"
+													>Комментарий к итогу<textarea
+														value={final[row.item.key]?.comment ?? ''}
+														maxlength={TRANSLATION_MAX_LENGTH}
+														oninput={(event) =>
+															change(row.item.key, 'comment', event.currentTarget.value)}
+														rows="2"
+														class="mt-1 block w-full rounded-lg border border-border bg-card p-3 text-sm"
+													></textarea></label
+												>
+												<p class="text-xs text-muted-foreground">
+													Пустое поле возвращает автоматический итог по ответам участников.
+												</p>
+											</div>
+										</details>
+									</td></tr
+								>
+							{/each}
+						</tbody>{/each}
+				</table>
+			</div>
+		</section>
 	</div>
-</section>
+</details>
 
 <BackTranslationPanel
 	back={backTranslation}

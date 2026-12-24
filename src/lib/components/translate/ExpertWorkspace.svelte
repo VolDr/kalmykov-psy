@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { beforeNavigate, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
-	import { onMount, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { SvelteURL } from 'svelte/reactivity';
 	import { createTranslationSaver } from '#lib/client/translation-saver.svelte.js';
 	import { createExpertDiscussion } from '#lib/client/expert-discussion.svelte.js';
@@ -15,6 +15,7 @@
 	import {
 		expertAnswer,
 		expertFieldOf,
+		expertScaleDefinitions,
 		expertStorage,
 		expertStorageKeys,
 		isExpertItemDone,
@@ -22,7 +23,7 @@
 		type ExpertField,
 		type ExpertDiscussion
 	} from '#lib/data/translation-expert.js';
-	import { groupReviewItems, reviewConstructFor, meaqScales } from '#lib/data/translation-review-groups.js';
+	import { groupReviewItems } from '#lib/data/translation-review-groups.js';
 	import ReviewCommentThread from './ReviewCommentThread.svelte';
 	import ReviewCommentDeleteDialog from './ReviewCommentDeleteDialog.svelte';
 	import ExpertItem from './ExpertItem.svelte';
@@ -46,12 +47,12 @@
 	let entries = $state<Record<string, TranslationEntry>>(untrack(() => ({ ...data.entries })));
 	const readOnly = $derived(data.discussion?.slot === 1);
 	let current = $state(0);
+	let stickyHeight = $state(0);
 	const briefing = $derived(data.guide.split(/\r?\n\s*\r?\n/).filter((p) => p.trim()));
 	const sections = $derived.by(() => {
 		let start = 0;
-		let number = 0;
 		return groupReviewItems(data.items, undefined, true).map((group) => {
-			const section = { ...group, start, number: group.scale ? ++number : 0 };
+			const section = { ...group, start };
 			start += group.items.length;
 			return section;
 		});
@@ -59,7 +60,7 @@
 	const ordered = $derived(
 		sections.flatMap(({ scale, items }) => items.map(({ item }) => ({ item, scale })))
 	);
-	const construct = $derived(reviewConstructFor(sections));
+	const hasScales = $derived(sections.some((section) => section.scale !== null));
 	const navItems = $derived(
 		ordered.map(({ item, scale }) => (scale ? { ...item, group: scale.title } : item))
 	);
@@ -185,17 +186,18 @@
 			return chat.atRisk ? 'retain' : true;
 		}));
 		let frame = 0;
+		const desktop = matchMedia('(min-width: 64rem)');
 		function trackScroll() {
 			if (frame) return;
 			frame = requestAnimationFrame(() => {
 				frame = 0;
 				let active = 0;
+				const threshold = Math.max(128, desktop.matches ? stickyHeight + 16 : 0, innerHeight / 3);
 				for (let index = 0; index < ordered.length; index++) {
 					const top = document
 						.getElementById(`expert-item-${index + 1}`)
 						?.getBoundingClientRect().top;
-					// Текущий — последний пункт, начавшийся в верхней трети экрана
-					if ((top ?? Infinity) <= Math.max(128, innerHeight / 3)) active = index;
+					if ((top ?? Infinity) <= threshold) active = index;
 				}
 				if (scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 4)
 					active = ordered.length - 1;
@@ -214,7 +216,7 @@
 		window.addEventListener('hashchange', deepLink);
 		const resizeObserver = new ResizeObserver(trackScroll);
 		resizeObserver.observe(document.body);
-		deepLink();
+		void tick().then(deepLink);
 		return () => {
 			stopDiscussion();
 			cancelAnimationFrame(frame);
@@ -250,53 +252,55 @@
 	onvisibilitychange={() => document.visibilityState === 'hidden' && saver.flush()}
 />
 
-<div class="min-h-screen bg-background">
-	<header class="bg-card">
-		<div
-			class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-5 lg:px-8"
-		>
-			<h1 class="text-lg font-semibold text-navy">{data.title}</h1>
-			<div class="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
-				<p class="tabular-nums">Оценено {doneCount} из {data.items.length}</p>
-				<p role="status">
-					{chat.atRisk ? 'Черновик комментария не сохранён в браузере' : sendingComment ? 'Отправляем комментарий…' : saveState === 'saved'
-						? (hasCommentDraft ? 'Есть неотправленный комментарий' : 'Все изменения сохранены')
-						: saveState === 'saving'
-							? 'Сохраняем…'
-							: 'Есть несохранённые изменения'}
-				</p>
-			</div>
-		</div>
-		<div class="h-1 bg-navy/5" aria-hidden="true">
+<div class="min-h-screen bg-background" style:--expert-sticky-height={`${stickyHeight}px`}>
+	<div class="lg:sticky lg:top-0 lg:z-20" bind:clientHeight={stickyHeight}>
+		<header class="bg-card">
 			<div
-				class="h-full bg-primary transition-[width] duration-300"
-				style:width={`${(doneCount / Math.max(data.items.length, 1)) * 100}%`}
-			></div>
+				class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-5 lg:px-8"
+			>
+				<h1 class="text-lg font-semibold text-navy">{data.title}</h1>
+				<div class="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
+					<p class="tabular-nums">Оценено {doneCount} из {data.items.length}</p>
+					<p role="status">
+						{chat.atRisk ? 'Черновик комментария не сохранён в браузере' : sendingComment ? 'Отправляем комментарий…' : saveState === 'saved'
+							? (hasCommentDraft ? 'Есть неотправленный комментарий' : 'Все изменения сохранены')
+							: saveState === 'saving'
+								? 'Сохраняем…'
+								: 'Есть несохранённые изменения'}
+					</p>
+				</div>
+			</div>
+			<div class="h-1 bg-navy/5" aria-hidden="true">
+				<div
+					class="h-full bg-primary transition-[width] duration-300"
+					style:width={`${(doneCount / Math.max(data.items.length, 1)) * 100}%`}
+				></div>
+			</div>
+		</header>
+		<div class="bg-background px-4 py-3 shadow-sm lg:hidden">
+			<label for="expert-jump" class="mr-3 text-sm">Перейти к пункту</label>
+			<select
+				id="expert-jump"
+				value={current}
+				onchange={(event) => go(Number(event.currentTarget.value), true)}
+				class="max-w-full rounded-md border-0 bg-card p-2 text-sm"
+			>
+				{#each sections as section, sectionIndex (section.scale?.id ?? `general-${sectionIndex}`)}
+					{#if section.scale}
+						<optgroup label={section.scale.title}>{@render jumpOptions(section)}</optgroup>
+					{:else}
+						{@render jumpOptions(section)}
+					{/if}
+				{/each}
+			</select>
 		</div>
-	</header>
-	<div class="sticky top-0 z-10 bg-background/95 px-4 py-3 shadow-sm lg:hidden">
-		<label for="expert-jump" class="mr-3 text-sm">Перейти к пункту</label>
-		<select
-			id="expert-jump"
-			value={current}
-			onchange={(event) => go(Number(event.currentTarget.value), true)}
-			class="max-w-full rounded-md border-0 bg-card p-2 text-sm"
-		>
-			{#each sections as section, sectionIndex (section.scale?.id ?? `general-${sectionIndex}`)}
-				{#if section.scale}
-					<optgroup label={section.scale.title}>{@render jumpOptions(section)}</optgroup>
-				{:else}
-					{@render jumpOptions(section)}
-				{/if}
-			{/each}
-		</select>
 	</div>
 
 	<div class="mx-auto grid max-w-7xl gap-10 px-4 py-8 lg:grid-cols-[minmax(0,1fr)_17rem] lg:px-8">
 		<main class="min-w-0">
 			{#if saver.status === 'error'}
 				<div
-					class="sticky top-20 z-10 mb-6 rounded-xl border border-destructive/30 bg-background p-4 text-sm"
+					class="sticky top-4 z-10 mb-6 rounded-xl border border-destructive/30 bg-background p-4 text-sm lg:top-[calc(var(--expert-sticky-height)_+_1rem)]"
 					role="alert"
 				>
 					<p>
@@ -338,8 +342,8 @@
 
 			{#if briefing.length}
 				<section class="mb-8 space-y-3 rounded-xl bg-card p-5" aria-labelledby="expert-briefing">
-					<h2 id="expert-briefing" class="text-xl font-semibold text-navy">Брифинг</h2>
-					<div class="space-y-3 leading-relaxed text-navy/85">
+					<h2 id="expert-briefing" class="text-base font-semibold text-navy">Брифинг</h2>
+					<div class="space-y-3 text-sm leading-relaxed text-foreground">
 						{#each briefing as paragraph, index (index)}
 							<p><MarkdownLink text={paragraph} /></p>
 						{/each}
@@ -347,18 +351,21 @@
 					<p class="text-sm text-muted-foreground">
 						Ответы сохраняются автоматически.
 					</p>
-					<ul class="list-disc space-y-2 pl-5 text-sm leading-relaxed text-navy/85" aria-label="Шкалы опросника">
-						{#each meaqScales as scale (scale.id)}<li><strong>{scale.title}</strong> — {scale.definition}</li>{/each}
-					</ul>
 				</section>
 			{/if}
-			{#if construct}
+			{#if hasScales}
 				<section class="mb-12 space-y-3 rounded-xl bg-card p-5" aria-labelledby="expert-construct">
 					<p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
 						Что измеряет опросник
 					</p>
-					<h2 id="expert-construct" class="text-xl font-semibold text-navy">{construct.title}</h2>
-					<p class="leading-relaxed text-foreground">{construct.text}</p>
+					<h2 id="expert-construct" class="text-base font-semibold text-navy">Экспериенциальное избегание</h2>
+					<p class="text-sm leading-relaxed text-foreground">
+						Склонность избегать негативных внутренних переживаний («the tendency to avoid negative
+						internal experiences»). Операционально авторы определяют его как склонность избегать
+						(уходить, контролировать, подавлять, изменять или не принимать) негативных аффективных
+						состояний, не представляющих явной опасности (Gámez et al., 2011). Опросник измеряет
+						устойчивую склонность, поэтому в инструкции нет временной рамки.
+					</p>
 				</section>
 			{/if}
 
@@ -368,13 +375,14 @@
 						{#if section.scale}
 							<ReviewScaleIntro
 								scale={section.scale}
-								number={section.number}
 								id={`expert-scale-${section.scale.id}`}
+								definition={expertScaleDefinitions[section.scale.id]}
+								showNotes={false}
 							/>
 						{/if}
 						{#each section.items as { item }, itemIndex (item.key)}
 							{@const position = section.start + itemIndex + 1}
-							<section id={`expert-item-${position}`} class="scroll-mt-28">
+							<section id={`expert-item-${position}`} class="scroll-mt-4 lg:scroll-mt-[calc(var(--expert-sticky-height)_+_1rem)]">
 								<ExpertItem
 									{item}
 									scaleTitle={section.scale?.title ?? null}
@@ -401,7 +409,7 @@
 			{#if chat.refreshError}<p role="status" class="mt-6 text-sm text-muted-foreground">{chat.refreshError}</p>{/if}
 		</main>
 		<aside
-			class="hidden max-h-[calc(100dvh-3rem)] overflow-y-auto lg:sticky lg:top-6 lg:block lg:self-start"
+			class="hidden max-h-[calc(100dvh_-_var(--expert-sticky-height)_-_3rem)] overflow-y-auto lg:sticky lg:top-[calc(var(--expert-sticky-height)_+_1.5rem)] lg:block lg:self-start"
 		>
 			<TranslationNavigator
 				items={navItems}

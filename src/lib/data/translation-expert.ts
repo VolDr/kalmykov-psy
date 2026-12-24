@@ -5,6 +5,8 @@ import {
 	type TranslationItem
 } from './translation';
 import type { ReconciliationProfile, ReviewComment } from './translation-reconciliation';
+import { groupReviewItems } from './translation-review-groups';
+import { encodeTranslationCsv } from './translation-csv';
 
 export interface ExpertDiscussion {
 	id: number;
@@ -43,6 +45,7 @@ export interface ExpertResult {
 	items: TranslationItem[];
 	entries: Record<string, TranslationEntry>;
 	adminToken?: string | null;
+	adminDocId?: number | null;
 	comments?: ReviewComment[];
 }
 
@@ -57,11 +60,11 @@ export const expertBriefing = `Я адаптирую на русский язы�
 
 Ниже переведённая версия опросника и определения шести компонентов избегания. У каждого пункта указано, к какому компоненту он относится.
 
-**Ясность.** По каждому пункту, по инструкции и по формату ответов отметьте, понятна ли формулировка. Если неясна, предложите в комментарии, как её переписать.
+**Ясность.** По каждому пункту, по инструкции и по формату ответов отметьте, понятна ли формулировка. Если неясна, предложите, как её переписать.
 
-**Релевантность.** По каждому пункту оцените, насколько он относится к своему компоненту: 1 — не релевантен; 2 — не могу оценить релевантность; 3 — релевантен, но нужна небольшая правка; 4 — очень релевантен и лаконичен.
+**Релевантность.** По каждому пункту оцените, насколько он относится к своему компоненту: 1 — не релевантен; 2 — отчасти релевантен; 3 — в значительной мере релевантен; 4 — высоко релевантен.
 
-По любому пункту можно оставить комментарий.
+Если при оценке у вас возникли сомнения или замечания по пункту, пожалуйста, опишите их в комментарии.
 
 Если какие-то пункты придётся поправить, я пришлю их на повторную оценку.`;
 
@@ -71,10 +74,16 @@ ${expertBriefing.split('\n\n').slice(1, -1).join('\n\n')}`;
 
 export const relevanceOptions = [
 	{ value: '1', label: 'Не релевантен' },
-	{ value: '2', label: 'Не могу оценить релевантность' },
-	{ value: '3', label: 'Релевантен, но нужна небольшая правка' },
-	{ value: '4', label: 'Очень релевантен и лаконичен' }
+	{ value: '2', label: 'Отчасти релевантен' },
+	{ value: '3', label: 'В значительной мере релевантен' },
+	{ value: '4', label: 'Высоко релевантен' }
 ] as const;
+
+export const expertScaleDefinitions: Partial<Record<string, string>> = {
+	'distress-aversion': 'Негативные оценки дистресса или негативное отношение к нему; неприятие дистресса.',
+	procrastination: 'Откладывание ожидаемого дистресса.',
+	'distress-endurance': 'Готовность эффективно действовать перед лицом дистресса.'
+};
 
 /** Релевантность оценивается только у утверждений, не у инструкции и формата ответов. */
 export const isRatedItem = (item: Pick<TranslationItem, 'key'>) => /^\d+$/.test(item.key);
@@ -275,29 +284,67 @@ export function expertResultRows(
 	});
 }
 
-const csvCell = (value: string) => {
-	let beginning = value.trimStart();
-	while (beginning && beginning.charCodeAt(0) < 32) beginning = beginning.slice(1).trimStart();
-	const safe = /^[=+@-]/.test(beginning) ? `'${value}` : value;
-	return /[";\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-};
+export function expertResultSections(experts: ExpertResult[], currentItems: TranslationItem[]) {
+	const rows = expertResultRows(experts, currentItems).map((row) => ({
+		...row,
+		summary: summarizeExpertItem(row.item, row.experts)
+	}));
+	return groupReviewItems(rows.map((row) => row.item), undefined, true).map(({ scale, items }) => {
+		const sectionRows = items.map(({ index }) => rows[index]);
+		const cvis = sectionRows.flatMap(({ summary }) => (summary.cvi === null ? [] : [summary.cvi]));
+		return {
+			scale,
+			rows: sectionRows,
+			scvi: cvis.length ? cvis.reduce((sum, cvi) => sum + cvi, 0) / cvis.length : null
+		};
+	});
+}
 
-/** Одна строка на пункт и эксперта; разделитель «;» открывается в Excel без настройки. */
-export function expertResultsCsv(experts: ExpertResult[]): string {
+const csvPercent = (value: number | null) =>
+	value === null ? '' : `${Number((value * 100).toFixed(2)).toString().replace('.', ',')}%`;
+
+/** Одна строка на пункт в каждом раунде оценки. Индексы относятся к текущей сводке. */
+export function expertResultsCsv(
+	experts: ExpertResult[],
+	currentItems: TranslationItem[] = [],
+	adminName = 'Администратор'
+): string {
+	const summaryByItem = new Map(
+		expertResultSections(experts, currentItems).flatMap(({ scale, rows, scvi }) =>
+			rows.map((row) => [row.item.key, { ...row, scale, scvi }] as const)
+		)
+	);
 	const lines = [
 		[
 			'Пункт',
 			'Формулировка',
 			'Эксперт',
-			'Ссылка',
+			'Раунд оценки',
 			'Ясность',
 			'Релевантность',
-			'Комментарий'
+			'Обсуждение',
+			'Ключ пункта',
+			'Шкала',
+			'Статус ответа',
+			'I-CVI пункта',
+			'S-CVI/Ave шкалы',
+			'ID эксперта'
 		]
 	];
 	for (const expert of experts)
 		for (const item of expert.items) {
 			const answer = expertAnswer(expert.entries, item.key);
+			const row = summaryByItem.get(item.key);
+			const latest = row?.answers.find(({ link }) => link.id === expert.id);
+			const status = latest?.current
+				? 'Текущая формулировка'
+				: latest
+					? 'Прежняя формулировка'
+					: 'Предыдущий раунд';
+			const discussion = expert.comments
+				?.filter((comment) => comment.itemKey === item.key)
+				.map(({ slot, body }) => `${slot === 1 ? adminName : expert.name}: ${body}`)
+				.join('\n');
 			lines.push([
 				item.label,
 				item.source,
@@ -305,8 +352,14 @@ export function expertResultsCsv(experts: ExpertResult[]): string {
 				expert.id === expert.personId ? 'первая оценка' : `повторная №${expert.id}`,
 				answer.clarity === 'clear' ? 'Понятна' : answer.clarity === 'unclear' ? 'Неясна' : '',
 				isRatedItem(item) ? answer.relevance : '',
-				expert.comments ? expert.comments.filter((c) => c.itemKey === item.key).map((c) => `${c.slot === 1 ? 'Администратор' : expert.name}: ${c.body}`).join('\n') : answer.comment
+				discussion ?? answer.comment,
+				item.key,
+				row?.scale?.title ?? '',
+				status,
+				row && latest?.current ? csvPercent(row.summary.cvi) : '',
+				row && latest?.current ? csvPercent(row.scvi) : '',
+				String(expert.personId)
 			]);
 		}
-	return lines.map((line) => line.map(csvCell).join(';')).join('\r\n') + '\r\n';
+	return encodeTranslationCsv(lines);
 }

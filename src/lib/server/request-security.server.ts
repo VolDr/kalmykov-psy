@@ -50,6 +50,13 @@ async function capBody(event: RequestEvent, maxBytes: number): Promise<Response 
 export async function protectRequest(event: RequestEvent): Promise<Response | null> {
 	if (isAdminRequest(event)) {
 		requireAuth(event);
+		if (event.request.method === 'POST' && event.route.id === '/admin/translations')
+			return capBody(event, 2_097_152);
+		if (
+			event.request.method === 'POST' &&
+			event.route.id === '/admin/translations/review/[id]/save'
+		)
+			return capBody(event, 131_072);
 		return null;
 	}
 	const path = (event.route.id ?? event.url.pathname).replace(/\/$/, '');
@@ -59,7 +66,10 @@ export async function protectRequest(event: RequestEvent): Promise<Response | nu
 		rule = { policy: isPost ? limits.surveyWrite : limits.surveyRead, bytes: 4096 };
 	} else if (
 		event.route.id === '/translate/[token]' ||
-		event.route.id === '/translate/[token]/save'
+		event.route.id === '/translate/[token]/save' ||
+		event.route.id === '/translate/[token]/state' ||
+		event.route.id === '/translate/[token]/comments' ||
+		event.route.id === '/translate/[token]/avatar/[slot]'
 	) {
 		// 10 правок × 5000 символов кириллицы ≈ 100 КБ
 		rule = { policy: limits.translation, bytes: 131_072 };

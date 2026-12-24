@@ -13,7 +13,7 @@ const fail = (error: string, status: number) =>
 	Response.json({ ok: false, error }, { status, headers: noStore });
 
 /** Добавление и удаление своих комментариев по личной ссылке участника. */
-export const POST: RequestHandler = async ({ params, request }) => {
+export const POST: RequestHandler = async ({ params, request, getClientAddress }) => {
 	const doc = await getDocByToken(params.token);
 	if (!doc || !['review', 'expert', 'expert-admin'].includes(doc.kind)) return fail('Не найдено', 404);
 	if (doc.kind === 'expert' || doc.kind === 'expert-admin') {
@@ -22,11 +22,16 @@ export const POST: RequestHandler = async ({ params, request }) => {
 		const parsed = parseReviewCommentRequest(await request.json().catch(() => null), new Set(doc.items.map((item) => item.key)));
 		if (!parsed.ok) return fail(parsed.error, 400);
 		const action = parsed.request;
+		const log = {
+			docId: doc.id,
+			ip: getClientAddress(),
+			userAgent: request.headers.get('user-agent')?.slice(0, 300) ?? null
+		};
 		if (action.op === 'delete') {
-			await deleteExpertComment(context.id, context.slot, action.id);
+			await deleteExpertComment(context.id, context.slot, action.id, log);
 			return Response.json({ ok: true }, { headers: noStore });
 		}
-		const comment = await addExpertComment(context.id, context.slot, action);
+		const comment = await addExpertComment(context.id, context.slot, action, log);
 		return comment ? Response.json({ ok: true, comment }, { headers: noStore }) : fail('Комментарий уже удалён', 409);
 	}
 	const review = await getReviewerSlot(doc.id);

@@ -34,7 +34,9 @@
 	const id = $derived(`expert-${item.key}`);
 	const rated = $derived(isRatedItem(item));
 	const choiceClass =
-		'flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-4 py-2.5 text-sm text-navy transition-colors duration-150 has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary border-navy/15 bg-white hover:border-navy/40';
+		'flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-card p-5 text-sm text-foreground transition-colors duration-150 hover:bg-muted/70 has-[:checked]:bg-primary/10 has-[:checked]:ring-2 has-[:checked]:ring-primary has-[:checked]:ring-inset has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary';
+	const radioClass =
+		'size-4 shrink-0 appearance-none rounded-full border border-foreground/40 bg-card checked:border-[5px] checked:border-primary focus-visible:shadow-none! forced-colors:appearance-auto';
 	const clarityOptions = [
 		{ value: 'clear', label: 'Понятна' },
 		{ value: 'unclear', label: 'Неясна' }
@@ -59,15 +61,15 @@
 		{/if}
 		<p
 			lang="ru"
-			class="text-md rounded-2xl bg-[#f6f4ef] px-5 py-5 leading-relaxed whitespace-pre-line text-navy sm:px-6 sm:text-lg"
+			class="rounded-xl bg-muted/50 px-5 py-4 leading-relaxed whitespace-pre-line text-foreground select-text"
 		>
 			{item.source}
 		</p>
 	</div>
 
 	<fieldset class="space-y-3">
-		<legend class="mb-2 text-sm font-medium text-navy">Ясность формулировки</legend>
-		<div class="grid gap-2 sm:grid-cols-2">
+		<legend class="mb-2 text-sm font-medium text-foreground">Ясность формулировки</legend>
+		<div class="grid gap-3 sm:grid-cols-2">
 			{#each clarityOptions as option (option.value)}
 				<label class={choiceClass}>
 					<input
@@ -77,7 +79,7 @@
 						checked={answer.clarity === option.value}
 						disabled={readOnly}
 						onchange={() => onchange('clarity', option.value)}
-						class="size-4 text-primary focus:ring-0 focus:ring-offset-0"
+						class={radioClass}
 					/>
 					{option.label}
 				</label>
@@ -87,10 +89,10 @@
 
 	{#if rated}
 		<fieldset class="space-y-3">
-			<legend class="mb-2 text-sm font-medium text-navy">
+			<legend class="mb-2 text-sm font-medium text-foreground">
 				Релевантность{scaleTitle ? ` компоненту «${scaleTitle}»` : ''}
 			</legend>
-			<div class="grid gap-2">
+			<div class="grid gap-3">
 				{#each relevanceOptions as option (option.value)}
 					<label class={choiceClass}>
 						<input
@@ -100,9 +102,9 @@
 							checked={answer.relevance === option.value}
 							disabled={readOnly}
 							onchange={() => onchange('relevance', option.value)}
-							class="size-4 text-primary focus:ring-0 focus:ring-offset-0"
+							class={radioClass}
 						/>
-						<span class="w-4 font-semibold tabular-nums">{option.value}</span>
+						<span class="w-4 tabular-nums">{option.value}</span>
 						<span>{option.label}</span>
 					</label>
 				{/each}
@@ -110,5 +112,5 @@
 		</fieldset>
 	{/if}
 
-	{#if discussion}<div><p class="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Обсуждение</p>{@render discussion()}</div>{/if}
+	{#if discussion}<div><p class="mb-2 text-xs font-medium tracking-wide text-muted-foreground">комментарий</p>{@render discussion()}</div>{/if}
 </article>

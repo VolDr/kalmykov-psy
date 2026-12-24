@@ -53,4 +53,50 @@ describe('admin reconciliation table grouped by scales', () => {
 		expect(body).toContain('Шкала 6. Выносливость к дистрессу');
 		expect(body.match(/<tbody/g)).toHaveLength(7);
 	});
+
+	it('offers a CSV for the review immediately and for back translation once created', () => {
+		expect(body).toContain('export.csv?stage=review&amp;sourceId=1&amp;reviewId=5');
+		expect(body).not.toContain('export.csv?stage=back');
+		const { body: withBackTranslation } = render(ReconciliationResults, {
+			props: {
+				review,
+				sourceId: 1,
+				backTranslation: {
+					id: 10,
+					title: 'Обратный перевод',
+					token: 'back-token',
+					items,
+					entries: {},
+					events: []
+				}
+			}
+		});
+		expect(withBackTranslation).toContain('export.csv?stage=back&amp;sourceId=1&amp;reviewId=5');
+	});
+
+	it('offers the CSV download at the top of the expert panel when a round exists', () => {
+		expect(body).not.toContain('Скачать экспертную оценку');
+		const { body: withExpert } = render(ReconciliationResults, {
+			props: {
+				review,
+				sourceId: 1,
+				experts: [
+					{
+						id: 2,
+						personId: 2,
+						docId: 10,
+						token: 'expert-token',
+						name: 'Елена',
+						createdAt: '',
+						items: [item('1')],
+						entries: {}
+					}
+				]
+			}
+		});
+		expect(withExpert).toContain('/admin/translations/review/5/expert-results.csv?sourceId=1');
+		const download = withExpert.indexOf('Скачать экспертную оценку (CSV)');
+		expect(download).toBeGreaterThan(-1);
+		expect(download).toBeLessThan(withExpert.indexOf('Имя нового эксперта'));
+	});
 });

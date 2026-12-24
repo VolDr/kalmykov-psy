@@ -28,6 +28,7 @@ const change = (
 beforeAll(async () => {
 	await pg.exec(readFileSync('drizzle/0024_translation_docs.sql', 'utf8'));
 	await pg.exec(readFileSync('drizzle/0025_translation_save_versions.sql', 'utf8'));
+	await pg.exec(readFileSync('drizzle/0026_translation_reconciliation.sql', 'utf8'));
 	const actual = drizzle(pg);
 	mockDb.select.mockImplementation(actual.select.bind(actual));
 	mockDb.insert.mockImplementation(actual.insert.bind(actual));

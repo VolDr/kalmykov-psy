@@ -7,6 +7,11 @@
 		entries,
 		current,
 		hasGuide,
+		reviewMode = false,
+		continuous = false,
+		flags,
+		flagLabel = 'есть комментарий',
+		doneLabel,
 		onselect
 	}: {
 		items: TranslationItem[];
@@ -14,10 +19,19 @@
 		/** Номер текущего шага; шаг 0 — «Как переводить», если он есть */
 		current: number;
 		hasGuide: boolean;
+		reviewMode?: boolean;
+		continuous?: boolean;
+		/** Своя метка вместо «есть комментарий», например новые комментарии участника */
+		flags?: Record<string, boolean>;
+		flagLabel?: string;
+		/** Своя подпись для заполненного пункта, например «оценено» */
+		doneLabel?: string;
 		onselect: (step: number) => void;
 	} = $props();
 
 	const offset = $derived(hasGuide ? 1 : 0);
+	const doneText = $derived(doneLabel ?? (reviewMode ? 'вариант выбран' : 'переведено'));
+	const doneLegend = $derived(doneLabel ?? (reviewMode ? 'вариант выбран' : 'есть перевод'));
 
 	const groups = $derived.by(() => {
 		const result: { name: string; items: { item: TranslationItem; index: number }[] }[] = [];
@@ -54,13 +68,19 @@
 			<ul class="flex flex-wrap gap-1.5">
 				{#each group.items as { item, index } (item.key)}
 					{@const done = Boolean(entries[item.key]?.translation.trim())}
-					{@const commented = Boolean(entries[item.key]?.comment.trim())}
+					{@const commented = flags
+						? Boolean(flags[item.key])
+						: Boolean(entries[item.key]?.comment.trim())}
 					<li>
 						<button
 							type="button"
 							onclick={() => onselect(index + offset)}
-							aria-label={`${item.label}${done ? ', переведено' : ''}${commented ? ', есть комментарий' : ''}`}
-							aria-current={index + offset === current ? 'step' : undefined}
+							aria-label={`${item.label}${done ? `, ${doneText}` : ''}${commented ? `, ${flagLabel}` : ''}`}
+							aria-current={index + offset === current
+								? continuous
+									? 'location'
+									: 'step'
+								: undefined}
 							class={cn(
 								'relative h-9 min-w-9 rounded-lg border px-2 text-sm tabular-nums transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none',
 								done
@@ -73,7 +93,10 @@
 							{item.short}
 							{#if commented}
 								<span
-									class="absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-white bg-amber-500"
+									class={cn(
+										'absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-white',
+										flags ? 'bg-sky-600' : 'bg-amber-500'
+									)}
 									aria-hidden="true"
 								></span>
 							{/if}
@@ -85,10 +108,12 @@
 	{/each}
 	<p class="flex items-center gap-3 text-xs text-muted-foreground">
 		<span class="inline-flex items-center gap-1.5">
-			<span class="size-3 rounded border border-primary/30 bg-primary/10"></span> есть перевод
+			<span class="size-3 rounded border border-primary/30 bg-primary/10"></span>
+			{doneLegend}
 		</span>
 		<span class="inline-flex items-center gap-1.5">
-			<span class="size-2.5 rounded-full bg-amber-500"></span> есть комментарий
+			<span class={cn('size-2.5 rounded-full', flags ? 'bg-sky-600' : 'bg-amber-500')}></span>
+			{flagLabel}
 		</span>
 	</p>
 </nav>

@@ -180,6 +180,41 @@ describe('translation autosave recovery', () => {
 		expect(storage.length).toBe(1);
 	});
 
+	it('hands selected restored drafts over to the caller without sending them', async () => {
+		const first = createTranslationSaver('/save', 'draft');
+		first.queue('1', 'comment', 'old comment');
+		first.queue('2', 'translation', 'a');
+		first.dispose();
+		const taken: string[] = [];
+		const reopened = createTranslationSaver('/save', 'draft');
+		const queued = reopened.restore(
+			() => true,
+			({ field, value }) => field === 'comment' && taken.push(value) > 0
+		);
+		expect(taken).toEqual(['old comment']);
+		expect(queued.map((change) => change.field)).toEqual(['translation']);
+		await reopened.flush();
+		expect(values.get('1:comment')).toBeUndefined();
+		expect(values.get('2:translation')?.value).toBe('a');
+		expect(reopened.unsyncedCount).toBe(0);
+		expect(storage.length).toBe(0);
+	});
+	it('keeps the original backup when the receiving editor cannot persist a transferred draft', async () => {
+		const first = createTranslationSaver('/save', 'draft');
+		first.queue('1', 'comment', 'Нельзя потерять');
+		first.dispose();
+		const reopened = createTranslationSaver('/save', 'draft');
+		expect(
+			reopened.restore(
+				() => true,
+				() => 'retain'
+			)
+		).toEqual([]);
+		await reopened.flush();
+		expect(storage.length).toBe(1);
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
 	it('restores an interrupted parent/child chain in order', async () => {
 		vi.mocked(fetch).mockImplementationOnce(() => new Promise(() => {}));
 		const first = createTranslationSaver('/save', 'draft');
@@ -197,6 +232,41 @@ describe('translation autosave recovery', () => {
 });
 
 describe('translation request failures', () => {
+	it('keeps an unbacked draft and its base version when refreshed server data arrives', async () => {
+		vi.spyOn(storage, 'setItem').mockImplementationOnce(() => {
+			throw new Error('quota');
+		});
+		const saver = createTranslationSaver('/save', 'draft');
+		saver.queue('1', 'translation', 'my unsaved text');
+		const updates = saver.synchronizeEntries({
+			'1': { ...emptyTranslationEntry(), translation: 'remote text', translationVersion: 2 },
+			'2': { ...emptyTranslationEntry(), translation: 'clean remote text', translationVersion: 4 }
+		});
+		expect(updates.some((entry) => entry.key === '1' && entry.field === 'translation')).toBe(false);
+		expect(updates).toContainEqual({ key: '2', field: 'translation', value: 'clean remote text' });
+		expect(saver.atRisk).toBe(true);
+		expect(saver.unsyncedCount).toBe(1);
+		values.set('1:translation', { value: 'remote text', version: 2 });
+		values.set('2:translation', { value: 'clean remote text', version: 4 });
+		saver.queue('2', 'translation', 'my next edit');
+		await saver.flush();
+		const sent = changesOf(vi.mocked(fetch).mock.calls[0][1]);
+		expect(sent.find((entry) => entry.key === '1')?.expectedVersion).toBe(0);
+		expect(sent.find((entry) => entry.key === '2')?.expectedVersion).toBe(4);
+		expect(saver.conflicts[0].localValue).toBe('my unsaved text');
+	});
+
+	it('ignores a stale refresh after a newer save has already been confirmed', async () => {
+		const saver = createTranslationSaver('/save', 'draft');
+		saver.queue('1', 'translation', 'saved');
+		await saver.flush();
+		const changes = saver.synchronizeEntries({ '1': emptyTranslationEntry() });
+		expect(changes.some((entry) => entry.field === 'translation')).toBe(false);
+		saver.queue('1', 'translation', 'newer');
+		await saver.flush();
+		expect(values.get('1:translation')).toEqual({ value: 'newer', version: 2 });
+		expect(saver.conflicts).toHaveLength(0);
+	});
 	it('settles accepted fields even when another field in the same request conflicts', async () => {
 		values.set('1:translation', { value: 'fresh', version: 1 });
 		const saver = createTranslationSaver('/save', 'draft');

@@ -364,8 +364,18 @@ export function createTranslationSaver(
 		} else if (pending.size) schedule(0);
 	}
 
-	function restore(isKnownKey: (key: string) => boolean): TranslationChange[] {
+	/**
+	 * Возвращает черновики, не дошедшие до сервера. Черновик, для которого `handOver`
+	 * вернул true, забирает вызывающий код: он удаляется из localStorage и не отправляется.
+	 * 'retain' оставляет резервную копию, когда новый редактор не смог её записать;
+	 * старый формат при этом не отправляется на сервер.
+	 */
+	function restore(
+		isKnownKey: (key: string) => boolean,
+		handOver?: (change: Pick<TranslationChange, 'key' | 'field' | 'value'>) => boolean | 'retain'
+	): TranslationChange[] {
 		const restored: Draft[] = [];
+		let retained = false;
 		let legacyMigrated = false;
 		try {
 			const storageKeys = Array.from({ length: localStorage.length }, (_, i) =>
@@ -414,7 +424,22 @@ export function createTranslationSaver(
 			state.storedLocally = false;
 		}
 		restored.sort((a, b) => a.createdAt - b.createdAt);
+		const queued: Draft[] = [];
 		for (const draft of restored) {
+			const transferred = handOver?.({ key: draft.key, field: draft.field, value: draft.value });
+			if (transferred) {
+				if (transferred === 'retain') {
+					retained = true;
+					continue;
+				}
+				try {
+					localStorage.removeItem(prefix + draft.operationId);
+				} catch {
+					/* Запись старого формата удаляется ниже целиком. */
+				}
+				continue;
+			}
+			queued.push(draft);
 			drafts.set(draft.operationId, draft);
 			if (
 				draft.conflict ||
@@ -431,7 +456,7 @@ export function createTranslationSaver(
 			persist(draft);
 			if (!draft.blocked) pending.set(draft.operationId, draft);
 		}
-		if (legacyMigrated && !unpersisted.size) {
+		if (legacyMigrated && !unpersisted.size && !retained) {
 			try {
 				localStorage.removeItem(storageKey);
 			} catch {
@@ -439,8 +464,8 @@ export function createTranslationSaver(
 			}
 		}
 		refresh();
-		if (restored.length) schedule(0);
-		return restored;
+		if (queued.length) schedule(0);
+		return queued;
 	}
 
 	function resolveConflict(operationId: string, choice: 'server' | 'local') {
@@ -474,6 +499,24 @@ export function createTranslationSaver(
 		};
 	}
 
+	/** Обновляет только чистые поля. Черновики и отправляемые операции сохраняют
+	 * исходную версию, чтобы обновление страницы не замаскировало конфликт. */
+	function synchronizeEntries(entries: Record<string, TranslationEntry>) {
+		const changes: Pick<TranslationChange, 'key' | 'field' | 'value'>[] = [];
+		for (const [key, entry] of Object.entries(entries)) {
+			for (const field of ['translation', 'comment'] as const) {
+				if ([...drafts.values()].some((draft) => draft.key === key && draft.field === field))
+					continue;
+				const id = idOf({ key, field });
+				const version = entry[field === 'translation' ? 'translationVersion' : 'commentVersion'];
+				if (version < (versions.get(id) ?? 0)) continue;
+				versions.set(id, version);
+				changes.push({ key, field, value: entry[field] });
+			}
+		}
+		return changes;
+	}
+
 	return {
 		get status() {
 			return state.status;
@@ -503,6 +546,7 @@ export function createTranslationSaver(
 		flush,
 		restore,
 		resolveConflict,
+		synchronizeEntries,
 		flushOnLeave: () => {
 			void flush();
 		},

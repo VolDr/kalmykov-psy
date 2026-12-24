@@ -21,6 +21,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import type { TranslationField, TranslationItem } from '../lib/data/translation';
+import type { ReconciliationProfile, TranslationVariant } from '../lib/data/translation-reconciliation';
 
 // --- Telegram-бот: CRM-контакты и инбокс (Фаза 1, см. docs/bot.md) ---
 
@@ -1144,8 +1145,6 @@ export const translationEvents = pgTable(
 );
 
 // --- Согласование переводов и экспертная оценка (миграции 0026–0030) ---
-// Вложенные JSON-структуры пока типизированы широко: исходные TS-модули
-// согласования находятся локально и не включены в репозиторий.
 
 export const translationReconciliations = pgTable(
 	'translation_reconciliations',
@@ -1158,9 +1157,9 @@ export const translationReconciliations = pgTable(
 			.notNull()
 			.references(() => translationDocs.id),
 		title: text('title').notNull(),
-		items: jsonb('items').$type<any[]>().notNull(),
-		variantA: jsonb('variant_a').$type<any>().notNull(),
-		variantB: jsonb('variant_b').$type<any>().notNull(),
+		items: jsonb('items').$type<TranslationItem[]>().notNull(),
+		variantA: jsonb('variant_a').$type<TranslationVariant>().notNull(),
+		variantB: jsonb('variant_b').$type<TranslationVariant>().notNull(),
 		createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
 			.defaultNow()
 			.notNull()
@@ -1180,7 +1179,7 @@ export const translationReviewers = pgTable(
 		docId: bigint('doc_id', { mode: 'number' })
 			.notNull()
 			.references(() => translationDocs.id),
-		profile: jsonb('profile').$type<any>().notNull()
+		profile: jsonb('profile').$type<ReconciliationProfile>().notNull()
 	},
 	(table) => [
 		primaryKey({ columns: [table.reconciliationId, table.slot] }),

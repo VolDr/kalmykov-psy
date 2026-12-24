@@ -61,7 +61,7 @@ async function insertLink(
 		})
 		.returning();
 	const [adminDoc] = await tx.insert(schema.translationDocs).values({
-		token: newToken(), kind: 'expert-admin', title: `Обсуждение с экспертом: ${values.name}`, items: values.items, guide: values.guide
+		token: newToken(), kind: 'expert-admin', title: 'Экспертная оценка', items: values.items, guide: values.guide
 	}).returning();
 	await tx.update(schema.translationExperts).set({ adminDocId: adminDoc.id }).where(eq(schema.translationExperts.id, expert.id));
 	return expert.id;
@@ -177,6 +177,7 @@ export async function listExperts(sourceId: number, reviewId: number): Promise<E
 	const comments = await db.select().from(schema.translationExpertComments).where(and(inArray(schema.translationExpertComments.expertId, experts.map((expert) => expert.id)), isNull(schema.translationExpertComments.deletedAt))).orderBy(asc(schema.translationExpertComments.createdAt), asc(schema.translationExpertComments.id));
 	return experts.map(({ adminDocId, ...expert }) => ({
 		...expert,
+		adminDocId,
 		adminToken: adminDocs.find((doc) => doc.id === adminDocId)?.token ?? null,
 		comments: comments.filter((comment) => comment.expertId === expert.id).map(({ id, slot, itemKey, body }) => ({ id, slot, itemKey, body })),
 		entries: Object.fromEntries(
@@ -249,7 +250,7 @@ export async function createExpertAdminLink(sourceId: number, reviewId: number, 
 		if (!expert) throw new Error('Эксперт не найден');
 		if (expert.adminDocId) return expert.adminDocId;
 		const [source] = await tx.select().from(schema.translationDocs).where(eq(schema.translationDocs.id, expert.docId));
-		const [doc] = await tx.insert(schema.translationDocs).values({ token: newToken(), kind: 'expert-admin', title: `Обсуждение с экспертом: ${expert.name}`, items: source.items, guide: source.guide }).returning();
+		const [doc] = await tx.insert(schema.translationDocs).values({ token: newToken(), kind: 'expert-admin', title: 'Экспертная оценка', items: source.items, guide: source.guide }).returning();
 		await tx.update(schema.translationExperts).set({ adminDocId: doc.id }).where(eq(schema.translationExperts.id, expert.id));
 		return doc.id;
 	});

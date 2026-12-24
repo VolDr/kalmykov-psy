@@ -183,6 +183,41 @@
 			"when": 1793527200000,
 			"tag": "0025_translation_save_versions",
 			"breakpoints": true
+		},
+		{
+			"idx": 26,
+			"version": "7",
+			"when": 1793530800000,
+			"tag": "0026_translation_reconciliation",
+			"breakpoints": true
+		},
+		{
+			"idx": 27,
+			"version": "7",
+			"when": 1793534400000,
+			"tag": "0027_translation_review_comments",
+			"breakpoints": true
+		},
+		{
+			"idx": 28,
+			"version": "7",
+			"when": 1793538000000,
+			"tag": "0028_translation_back_translation",
+			"breakpoints": true
+		},
+		{
+			"idx": 29,
+			"version": "7",
+			"when": 1793541600000,
+			"tag": "0029_translation_expert_reviews",
+			"breakpoints": true
+		},
+		{
+			"idx": 30,
+			"version": "7",
+			"when": 1793545200000,
+			"tag": "0030_translation_expert_discussion",
+			"breakpoints": true
 		}
 	]
 }

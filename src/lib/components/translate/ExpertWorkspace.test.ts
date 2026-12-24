@@ -52,9 +52,22 @@ describe('expert review page', () => {
 		expect(body.match(/Релевантность компоненту/g)).toHaveLength(30);
 		expect(body.match(/Ясность формулировки/g)).toHaveLength(32);
 		expect(body).toContain('Оценено 1 из 32');
+		for (const label of ['Не релевантен', 'Отчасти релевантен', 'В значительной мере релевантен', 'Высоко релевантен']) {
+			expect(body.split(`>${label}<`)).toHaveLength(31);
+		}
 	});
-	it('uses discussion threads, a list of scales and the requested concise saving text', () => {
-		expect(body).toContain('aria-label="Шкалы опросника"');
+	it('shows definitions once, next to their items, and uses comment threads', () => {
+		expect(body).not.toContain('aria-label="Шкалы опросника"');
+		for (const definition of [
+			'Негативные оценки дистресса или негативное отношение к нему; неприятие дистресса.',
+			'Откладывание ожидаемого дистресса.',
+			'Готовность эффективно действовать перед лицом дистресса.'
+		]) {
+			expect(body.split(definition)).toHaveLength(2);
+		}
+		expect(body).not.toContain('<q lang="en">');
+		expect(body).not.toContain('Высокий балл');
+		expect(body.match(/>комментарий</g)).toHaveLength(32);
 		expect(body).toContain('Ответы сохраняются автоматически.');
 		expect(body).not.toContain('к пунктам можно возвращаться');
 		expect(body).not.toContain('Все пункты оценены');

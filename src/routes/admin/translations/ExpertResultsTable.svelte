@@ -1,12 +1,9 @@
 <script lang="ts">
-	import { groupReviewItems } from '#lib/data/translation-review-groups.js';
 	import type { TranslationItem } from '#lib/data/translation.js';
 	import {
 		expertAnswer,
-		expertResultRows,
-		expertResultsCsv,
+		expertResultSections,
 		isRatedItem,
-		summarizeExpertItem,
 		type ExpertResult
 	} from '#lib/data/translation-expert.js';
 
@@ -15,56 +12,19 @@
 		currentItems = []
 	}: { experts: ExpertResult[]; currentItems?: TranslationItem[] } = $props();
 
-	const rows = $derived(expertResultRows(experts, currentItems));
-	const sections = $derived.by(() => {
-		const byKey = new Map(rows.map((row) => [row.item.key, row]));
-		return groupReviewItems(
-			rows.map((row) => row.item),
-			undefined,
-			true
-		).map(({ scale, items }) => {
-			const sectionRows = items.flatMap(({ item }) => byKey.get(item.key) ?? []);
-			const cvis = sectionRows
-				.map((row) => summarizeExpertItem(row.item, row.experts).cvi)
-				.filter((cvi): cvi is number => cvi !== null);
-			return {
-				scale,
-				rows: sectionRows,
-				// S-CVI/Ave: среднее I-CVI пунктов шкалы
-				scvi: cvis.length ? cvis.reduce((sum, cvi) => sum + cvi, 0) / cvis.length : null
-			};
-		});
-	});
+	const sections = $derived(expertResultSections(experts, currentItems));
 	const percent = (value: number | null) => (value === null ? '—' : `${Math.round(value * 100)}%`);
-
-	function download() {
-		const url = URL.createObjectURL(
-			new Blob(['﻿' + expertResultsCsv(experts)], { type: 'text/csv;charset=utf-8' })
-		);
-		const link = document.createElement('a');
-		link.href = url;
-		link.download = 'ekspertnaya-otsenka.csv';
-		link.click();
-		setTimeout(() => URL.revokeObjectURL(url), 1000);
-	}
 </script>
 
 <div class="space-y-3">
-	<div class="flex flex-wrap items-center justify-between gap-3">
-		<div>
-			<h4 class="font-semibold">Ответы экспертов</h4>
-			<p class="mt-1 text-xs text-muted-foreground">
-				I-CVI — доля оценок 3–4 среди выставленных оценок релевантности, S-CVI — среднее I-CVI по
-				шкале. Каждый эксперт учитывается один раз — по его последней оценке пункта. Если пункт
-				исправили, а эксперт ещё не оценил новую формулировку, его прежний ответ показан, но в
-				расчёт не входит.
-			</p>
-		</div>
-		<button
-			type="button"
-			onclick={download}
-			class="min-h-11 rounded-lg border border-border px-3 py-2 text-sm">Скачать .csv</button
-		>
+	<div>
+		<h4 class="font-semibold">Ответы экспертов</h4>
+		<p class="mt-1 text-xs text-muted-foreground">
+			I-CVI — доля оценок 3–4 среди выставленных оценок релевантности, S-CVI — среднее I-CVI по
+			шкале. Каждый эксперт учитывается один раз — по его последней оценке пункта. Если пункт
+			исправили, а эксперт ещё не оценил новую формулировку, его прежний ответ показан, но в расчёт
+			не входит.
+		</p>
 	</div>
 	<div class="overflow-x-auto rounded-lg border border-border">
 		<table class="w-full text-left text-sm">
@@ -89,7 +49,7 @@
 						</tr>
 					{/if}
 					{#each section.rows as row (row.item.key)}
-						{@const summary = summarizeExpertItem(row.item, row.experts)}
+						{@const summary = row.summary}
 						<tr class="bg-muted/30">
 							<td colspan="4" class="px-3 py-2">
 								<p class="font-medium">
@@ -127,7 +87,12 @@
 								</td>
 								<td class="space-y-2 px-3 py-2 whitespace-pre-wrap text-muted-foreground">
 									{#each link.comments?.filter((comment) => comment.itemKey === row.item.key) ?? [] as comment (comment.id)}
-										<p><span class="font-medium">{comment.slot === 1 ? 'Администратор' : link.name}:</span> {comment.body}</p>
+										<p>
+											<span class="font-medium"
+												>{comment.slot === 1 ? 'Администратор' : link.name}:</span
+											>
+											{comment.body}
+										</p>
 									{/each}
 								</td>
 							</tr>
