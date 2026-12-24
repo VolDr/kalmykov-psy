@@ -24,6 +24,9 @@
 
 <div class="space-y-8 p-6">
 	<h1 class="text-2xl font-semibold">Переводы опросников</h1>
+	<a class="underline" data-sveltekit-reload href={resolve('/admin/translations/interviews')}
+		>Когнитивные интервью · MEAQ-30</a
+	>
 
 	{#if !data.doc}
 		<p class="text-gray-500">

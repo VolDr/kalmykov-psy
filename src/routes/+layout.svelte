@@ -23,6 +23,9 @@
 	let isPlayRoute = $derived(data.pathname?.startsWith('/play'));
 	// Закрытая страница перевода опросника: без шапки, подвала, баннеров и Метрики
 	let isTranslateRoute = $derived(data.pathname?.startsWith('/translate/'));
+	let isInterviewRoute = $derived(
+		/^\/(admin\/translations\/interviews|translate\/interview)(\/|$)/.test(data.pathname ?? '')
+	);
 	let isMeetRoute = $derived(data.pathname?.startsWith('/meet'));
 	let isWebinarRoute = $derived(data.pathname?.startsWith('/webinar/'));
 	let isAdRoute = $derived(data.pathname?.startsWith('/ads') || data.pathname?.startsWith('/play'));
@@ -60,7 +63,12 @@
 	afterNavigate(({ shallow, type }) => {
 		if (shallow && type === 'goto') return;
 
-		if (!/^\/(meet|webinar)(\/|$)/.test(window.location.pathname) && typeof window.ym === 'function') {
+		if (
+			!/^\/(meet|webinar|admin\/translations\/interviews|translate\/interview)(\/|$)/.test(
+				window.location.pathname
+			) &&
+			typeof window.ym === 'function'
+		) {
 			window.ym(105424317, 'hit', window.location.href);
 		}
 	});
@@ -82,7 +90,7 @@
 <svelte:head>
 	<meta charset="utf-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
-	<link rel="canonical" href={data.canonicalUrl} />
+	{#if !isInterviewRoute}<link rel="canonical" href={data.canonicalUrl} />{/if}
 	<link rel="icon" href="/favicon.ico" sizes="any" type="image/svg+xml" />
 	<link rel="mask-icon" href="/logo.svg" color="#B8A98A" />
 	<meta name="theme-color" content="#f7f5f0" />
@@ -113,7 +121,10 @@
 			/^10\./.test(mtHost) ||
 			/^172\.(1[6-9]|2\d|3[01])\./.test(mtHost);
 
-		if (!mtIsLocal && !/^\/(admin|play|translate|meet|webinar)(\/|$)/.test(window.location.pathname)) {
+		if (
+			!mtIsLocal &&
+			!/^\/(admin|play|translate|meet|webinar)(\/|$)/.test(window.location.pathname)
+		) {
 			(function (m, e, t, r, i, k, a) {
 				m[i] =
 					m[i] ||
@@ -145,15 +156,17 @@
 	</script>
 </svelte:head>
 
-<noscript
-	><div>
-		<img
-			src="https://mc.yandex.ru/watch/105424317"
-			style="position:absolute; left:-9999px;"
-			alt="Yandex.Metrika counter"
-		/>
-	</div></noscript
->
+{#if !isInterviewRoute}
+	<noscript
+		><div>
+			<img
+				src="https://mc.yandex.ru/watch/105424317"
+				style="position:absolute; left:-9999px;"
+				alt="Yandex.Metrika counter"
+			/>
+		</div></noscript
+	>
+{/if}
 
 {#if isMeetRoute}
 	<Header initialMenuColor="black" compactUntilXl />
