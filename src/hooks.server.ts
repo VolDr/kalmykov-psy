@@ -63,7 +63,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 	);
 	if (isInterview) {
 		response.headers.set('Cache-Control', 'private, no-store');
-		response.headers.set('Referrer-Policy', 'no-referrer');
+		// Match the other admin forms: no-referrer makes native POSTs send Origin: null.
+		if (event.route.id !== '/admin/translations/interviews') {
+			response.headers.set('Referrer-Policy', 'no-referrer');
+		}
 		response.headers.set('X-Robots-Tag', 'noindex, nofollow');
 	}
 	if (isAdminRequest(event)) {

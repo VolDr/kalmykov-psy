@@ -1,6 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import {
 	createInterview,
+	deleteInterview,
 	getAdminInterviews,
 	replaceInterviewToken,
 	revokeInterviewToken
@@ -22,7 +23,14 @@ export const actions: Actions = {
 		const form = data.get('form');
 		if (!number || !days || (form !== 'M' && form !== 'F'))
 			return fail(400, { error: 'Укажите номер, версию бланка и срок ссылки от 1 до 30 дней.' });
-		return { issued: await createInterview(event, { number, form, days }) };
+		return {
+			issued: await createInterview(event, {
+				number,
+				form,
+				days,
+				participationConfirmed: data.get('participationConfirmed') === 'yes'
+			})
+		};
 	},
 	rotate: async (event) => {
 		const data = await event.request.formData();
@@ -34,5 +42,12 @@ export const actions: Actions = {
 		const data = await event.request.formData();
 		await revokeInterviewToken(event, String(data.get('id') ?? ''));
 		return { revoked: true };
+	},
+	delete: async (event) => {
+		const data = await event.request.formData();
+		if (data.get('confirmDelete') !== 'yes')
+			return fail(400, { error: 'Подтвердите удаление интервью.' });
+		await deleteInterview(event, String(data.get('id') ?? ''));
+		return { deleted: true };
 	}
 };

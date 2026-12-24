@@ -13,7 +13,10 @@ vi.mock('../../index.js', () => ({
 	}
 }));
 import {
+	checkParticipant,
+	checkProtocol,
 	createInterview,
+	deleteInterview,
 	getAdminInterviews,
 	getLive,
 	getParticipant,
@@ -58,8 +61,12 @@ const participant = {
 	education: '',
 	answers: { '1': 2, '2': null }
 };
-const create = (user = 'author', number = 1, form: 'M' | 'F' = 'M') =>
-	createInterview(event({}, user), { number, form, days: 7 });
+const create = (
+	user = 'author',
+	number = 1,
+	form: 'M' | 'F' = 'M',
+	participationConfirmed = true
+) => createInterview(event({}, user), { number, form, days: 7, participationConfirmed });
 
 beforeAll(async () => {
 	await pg.exec(migration);
@@ -130,10 +137,12 @@ describe('cognitive interview v4 at the database boundary', () => {
 		expect(JSON.stringify(await getParticipant(event({ token })))).not.toContain('synthetic note');
 		expect(JSON.stringify(await getLive(event({ id }, 'author')))).not.toContain('synthetic note');
 		expect(JSON.stringify(await getLive(event({ id }, 'author')))).not.toContain(token);
-		expect((await getParticipant(event({ token: other.token }))).form).toBe('F');
+		expect((await getParticipant(event({ token: other.token }))).questionnaire.items).toEqual(
+			forms.F
+		);
 	});
 
-	it('serializes competing writes, acknowledges a lost response and finishes with skipped and empty items', async () => {
+	it('serializes competing writes, acknowledges a retry and never finalizes partial answers', async () => {
 		const { id, token } = await create();
 		const operation = randomUUID();
 		const body = { revision: 0, operation, value: participant, finish: false };
@@ -155,19 +164,13 @@ describe('cognitive interview v4 at the database boundary', () => {
 		const live = await getLive(event({ id }, 'author'));
 		expect(live.revision).toBe(2);
 		expect(live.finishedAt).toBeNull();
-		expect(
-			(
-				await saveParticipant(
-					event({ token }, null, { ...change, revision: 2, operation: randomUUID(), finish: true })
-				)
-			).status
-		).toBe(200);
-		const finished = await getLive(event({ id }, 'author'));
-		expect(finished.finishedAt).toBeTruthy();
-		expect(finished.value.answers).toEqual({ '1': 6, '2': null });
-		expect((await saveParticipant(event({ token }, null, { ...stale, revision: 3 }))).status).toBe(
-			409
-		);
+		await expect(
+			saveParticipant(
+				event({ token }, null, { ...change, revision: 2, operation: randomUUID(), finish: true })
+			)
+		).rejects.toMatchObject({ status: 400 });
+		expect(live.value.answers).toEqual({ '1': 6, '2': null });
+		expect((await getParticipant(event({ token }))).value).not.toHaveProperty('consent');
 	});
 
 	it('rejects invalid numbers and payloads, wrong origin, expiration, rotation and revocation', async () => {
@@ -199,5 +202,68 @@ describe('cognitive interview v4 at the database boundary', () => {
 			saveParticipant(event({ token: rotated.token }, null, body))
 		).rejects.toMatchObject({ status: 404 });
 		expect((await getLive(event({ id }, 'author'))).value.answers).toEqual(participant.answers);
+	});
+	it('opens immediately but requires explicit interviewer consent before collecting data', async () => {
+		const { id, token } = await create('author', 43, 'M', false);
+		const selection = { revision: 0, operation: randomUUID(), value: participant };
+		expect((await getParticipant(event({ token }))).questionnaire.items).toHaveLength(30);
+		expect((await checkParticipant(event({ token }))).status).toBe(204);
+		await expect(saveParticipant(event({ token }, null, selection))).rejects.toMatchObject({
+			status: 423
+		});
+		expect((await getLive(event({ id }, 'author'))).value.answers).toEqual({});
+		const audioOnly = { ...emptyProtocol(), audio: 'agreed' };
+		await saveProtocol(
+			event({ id }, 'author', { revision: 0, operation: randomUUID(), value: audioOnly })
+		);
+		await expect(saveParticipant(event({ token }, null, selection))).rejects.toMatchObject({
+			status: 423
+		});
+		await saveProtocol(
+			event({ id }, 'author', {
+				revision: 1,
+				operation: randomUUID(),
+				value: { ...audioOnly, participationConfirmed: true }
+			})
+		);
+		expect((await saveParticipant(event({ token }, null, selection))).status).toBe(200);
+		expect((await getLive(event({ id }, 'author'))).value.answers).toEqual(participant.answers);
+	});
+
+	it('hard-deletes only the owned session and never restores it from stale/concurrent writes', async () => {
+		const { id, token } = await create('author', 52);
+		const other = await create('author', 52); // even another session with the same participant number is separate
+		const write = { revision: 0, operation: randomUUID(), value: { ...participant, age: '31' } };
+		await saveParticipant(event({ token }, null, write));
+		const draft = {
+			...emptyProtocol(),
+			instruction: 'synthetic-only note',
+			participationConfirmed: true
+		};
+		await saveProtocol(
+			event({ id }, 'author', { revision: 0, operation: randomUUID(), value: draft })
+		);
+		await expect(deleteInterview(event({}, 'other'), id)).rejects.toMatchObject({ status: 404 });
+		await expect(deleteInterview(event({}, null), id)).rejects.toMatchObject({ status: 404 });
+		const concurrent = [
+			saveParticipant(event({ token }, null, { ...write, revision: 1, operation: randomUUID() })),
+			saveProtocol(event({ id }, 'author', { revision: 1, operation: randomUUID(), value: draft })),
+			deleteInterview(event({}, 'author'), id)
+		];
+		expect((await Promise.allSettled(concurrent))[2].status).toBe('fulfilled');
+		expect((await pg.query('SELECT * FROM cognitive_interviews WHERE id = $1', [id])).rows).toEqual(
+			[]
+		);
+		await expect(getParticipant(event({ token }))).rejects.toMatchObject({ status: 404 });
+		await expect(checkParticipant(event({ token }))).rejects.toMatchObject({ status: 404 });
+		await expect(getLive(event({ id }, 'author'))).rejects.toMatchObject({ status: 404 });
+		await expect(checkProtocol(event({ id }, 'author'))).rejects.toMatchObject({ status: 404 });
+		await expect(saveParticipant(event({ token }, null, write))).rejects.toMatchObject({
+			status: 404
+		});
+		await expect(
+			saveProtocol(event({ id }, 'author', { revision: 1, operation: randomUUID(), value: draft }))
+		).rejects.toMatchObject({ status: 404 });
+		expect((await checkParticipant(event({ token: other.token }))).status).toBe(204);
 	});
 });

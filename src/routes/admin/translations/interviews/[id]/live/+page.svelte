@@ -2,6 +2,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
+	import { emptyParticipant } from '#lib/data/interview.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -32,6 +33,7 @@
 				if (!running) return;
 				if (response.status === 401 || response.status === 403 || response.status === 404) {
 					denied = true;
+					current.value = emptyParticipant();
 					return;
 				}
 				if (response.status !== 304) {
@@ -71,15 +73,15 @@
 <svelte:head><title>Наблюдение · MEAQ-30</title></svelte:head>
 <section class="mx-auto max-w-3xl space-y-5 px-4 py-6">
 	<a class="underline" href={resolve('/admin/translations/interviews')}>К списку интервью</a>
-	<h1 class="text-2xl font-semibold">Ответы участника № {current.number}</h1>
 	{#if denied}
-		<p role="alert">Доступ больше не действует. Войдите снова и откройте ссылку повторно.</p>
+		<h1 class="text-2xl font-semibold">Ответы участника</h1>
+		<p role="alert">Интервью недоступно: его удалили или доступ закрыт.</p>
 	{:else}
+		<h1 class="text-2xl font-semibold">Ответы участника № {current.number}</h1>
 		<p role="status" class="rounded-md border p-3">
 			{disconnected
 				? 'Нет связи. Показаны последние полученные данные.'
 				: 'Только просмотр. Обновляется автоматически.'}
-			{current.finishedAt ? 'Анкета отправлена.' : 'Анкета ещё не отправлена.'}
 		</p>
 		{#if current.updatedAt}
 			<p>
@@ -88,7 +90,7 @@
 				>
 			</p>
 		{/if}
-		<p>Ответов: {answers} из 30.</p>
+		<p>Сохранено ответов: {answers} из 30.</p>
 		<dl class="flex flex-wrap gap-5">
 			<div>
 				<dt class="font-semibold">Возраст</dt>
