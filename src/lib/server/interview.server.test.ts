@@ -1,0 +1,203 @@
+import type { RequestEvent } from '@sveltejs/kit';
+import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { PGlite } from '@electric-sql/pglite';
+import { drizzle } from 'drizzle-orm/pglite';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { emptyProtocol } from '#lib/data/interview.js';
+import { forms, scale } from '#lib/data/interview-v4.js';
+
+vi.mock('../../index.js', () => ({
+	get db() {
+		return adapter;
+	}
+}));
+import {
+	createInterview,
+	getAdminInterviews,
+	getLive,
+	getParticipant,
+	getProtocol,
+	replaceInterviewToken,
+	revokeInterviewToken,
+	saveParticipant,
+	saveProtocol
+} from './interview.server.js';
+
+const pg = new PGlite();
+const adapter = drizzle(pg);
+const migration = readFileSync('drizzle/manual/20261224_cognitive_interviews.sql', 'utf8');
+const read = (file: string) => readFileSync(`drizzle/${file}`, 'utf8');
+const url = new URL('https://example.test/translate/interview');
+function event(
+	params: Record<string, string>,
+	username: string | null = null,
+	body?: unknown,
+	origin = url.origin
+) {
+	return {
+		params,
+		locals: { user: username ? { username } : null },
+		url,
+		request: new Request(
+			url,
+			body === undefined
+				? undefined
+				: {
+						method: 'POST',
+						headers: { origin, 'content-type': 'application/json' },
+						body: JSON.stringify(body)
+					}
+		)
+	} as unknown as RequestEvent;
+}
+const participant = {
+	consent: true,
+	age: '',
+	gender: '',
+	education: '',
+	answers: { '1': 2, '2': null }
+};
+const create = (user = 'author', number = 1, form: 'M' | 'F' = 'M') =>
+	createInterview(event({}, user), { number, form, days: 7 });
+
+beforeAll(async () => {
+	await pg.exec(migration);
+});
+afterAll(async () => {
+	await pg.close();
+});
+
+describe('cognitive interview v4 at the database boundary', () => {
+	it('applies twice above the checked-in rate and translation migrations without altering existing rows', async () => {
+		const baseline = new PGlite();
+		try {
+			await baseline.exec(read('0022_security_rate_limits.sql'));
+			await baseline.exec(read('0024_translation_docs.sql'));
+			await baseline.exec(read('0025_translation_save_versions.sql'));
+			const before = await baseline.query(
+				'SELECT id, title, items, guide FROM translation_docs ORDER BY id'
+			);
+			expect(before.rows).not.toHaveLength(0);
+			await baseline.exec(migration);
+			await baseline.exec(migration);
+			expect(
+				(await baseline.query('SELECT id, title, items, guide FROM translation_docs ORDER BY id'))
+					.rows
+			).toEqual(before.rows);
+			expect((await baseline.query('SELECT * FROM cognitive_interviews')).rows).toEqual([]);
+		} finally {
+			await baseline.close();
+		}
+	});
+
+	it('uses the 30 v4 forms with the correct 1–6 scale and only six gender-specific items', () => {
+		expect(forms.M).toHaveLength(30);
+		expect(forms.F).toHaveLength(30);
+		expect(forms.M.flatMap((item, index) => (item !== forms.F[index] ? [index + 1] : []))).toEqual([
+			2, 3, 14, 20, 23, 26
+		]);
+		expect(scale).toEqual([
+			'Совершенно не согласен',
+			'Скорее не согласен',
+			'Немного не согласен',
+			'Немного согласен',
+			'Скорее согласен',
+			'Полностью согласен'
+		]);
+	});
+
+	it('keeps protocols private and bounds role by session owner, not just login', async () => {
+		const { id, token } = await create();
+		const other = await create('other', 2, 'F');
+		expect((await getAdminInterviews(event({}, 'other'))).map(({ id }) => id)).toEqual([other.id]);
+		await expect(getLive(event({ id }))).rejects.toMatchObject({ status: 404 });
+		await expect(getProtocol(event({ id }, 'other'))).rejects.toMatchObject({ status: 404 });
+		await expect(
+			saveProtocol(
+				event({ id }, 'other', { revision: 0, operation: randomUUID(), value: emptyProtocol() })
+			)
+		).rejects.toMatchObject({ status: 404 });
+		const data = { ...emptyProtocol(), instruction: 'synthetic note' };
+		expect(
+			(
+				await saveProtocol(
+					event({ id }, 'author', { revision: 0, operation: randomUUID(), value: data })
+				)
+			).status
+		).toBe(200);
+		expect((await getProtocol(event({ id }, 'author'))).value.instruction).toBe('synthetic note');
+		expect(JSON.stringify(await getParticipant(event({ token })))).not.toContain('synthetic note');
+		expect(JSON.stringify(await getLive(event({ id }, 'author')))).not.toContain('synthetic note');
+		expect(JSON.stringify(await getLive(event({ id }, 'author')))).not.toContain(token);
+		expect((await getParticipant(event({ token: other.token }))).form).toBe('F');
+	});
+
+	it('serializes competing writes, acknowledges a lost response and finishes with skipped and empty items', async () => {
+		const { id, token } = await create();
+		const operation = randomUUID();
+		const body = { revision: 0, operation, value: participant, finish: false };
+		const accepted = await saveParticipant(event({ token }, null, body));
+		expect(accepted.status).toBe(200);
+		expect((await saveParticipant(event({ token }, null, body))).status).toBe(200);
+		const change = {
+			...body,
+			revision: 1,
+			operation: randomUUID(),
+			value: { ...participant, answers: { ...participant.answers, '1': 6 } }
+		};
+		const stale = { ...body, revision: 1, operation: randomUUID() };
+		const results = await Promise.all([
+			saveParticipant(event({ token }, null, change)),
+			saveParticipant(event({ token }, null, stale))
+		]);
+		expect(results.map((result) => result.status).sort()).toEqual([200, 409]);
+		const live = await getLive(event({ id }, 'author'));
+		expect(live.revision).toBe(2);
+		expect(live.finishedAt).toBeNull();
+		expect(
+			(
+				await saveParticipant(
+					event({ token }, null, { ...change, revision: 2, operation: randomUUID(), finish: true })
+				)
+			).status
+		).toBe(200);
+		const finished = await getLive(event({ id }, 'author'));
+		expect(finished.finishedAt).toBeTruthy();
+		expect(finished.value.answers).toEqual({ '1': 6, '2': null });
+		expect((await saveParticipant(event({ token }, null, { ...stale, revision: 3 }))).status).toBe(
+			409
+		);
+	});
+
+	it('rejects invalid numbers and payloads, wrong origin, expiration, rotation and revocation', async () => {
+		const { id, token } = await create();
+		await expect(getParticipant(event({ token: 'not-a-token' }))).rejects.toMatchObject({
+			status: 404
+		});
+		const body = { revision: 0, operation: randomUUID(), value: participant, finish: false };
+		await expect(
+			saveParticipant(event({ token }, null, body, 'https://other.example'))
+		).rejects.toMatchObject({ status: 403 });
+		await expect(
+			saveParticipant(
+				event({ token }, null, { ...body, value: { ...participant, answers: { '31': 7 } } })
+			)
+		).rejects.toMatchObject({ status: 400 });
+		await expect(
+			saveParticipant(
+				event({ token }, null, { ...body, value: { ...participant, consent: false } })
+			)
+		).rejects.toMatchObject({ status: 400 });
+		await pg.query('UPDATE cognitive_interviews SET expires_at = now() WHERE id = $1', [id]);
+		await expect(getParticipant(event({ token }))).rejects.toMatchObject({ status: 404 });
+		const rotated = await replaceInterviewToken(event({}, 'author'), id, 7);
+		await expect(getParticipant(event({ token }))).rejects.toMatchObject({ status: 404 });
+		expect((await saveParticipant(event({ token: rotated.token }, null, body))).status).toBe(200);
+		await revokeInterviewToken(event({}, 'author'), id);
+		await expect(
+			saveParticipant(event({ token: rotated.token }, null, body))
+		).rejects.toMatchObject({ status: 404 });
+		expect((await getLive(event({ id }, 'author'))).value.answers).toEqual(participant.answers);
+	});
+});

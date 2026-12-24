@@ -43,6 +43,9 @@
 			{form.error}
 		</p>{/if}
 	{#if copyError}<p role="alert" class="text-sm text-destructive">{copyError}</p>{/if}
+	<a class="underline" data-sveltekit-reload href={resolve('/admin/translations/interviews')}
+		>Когнитивные интервью · MEAQ-30</a
+	>
 
 	{#if !data.doc}
 		<p class="text-gray-500">

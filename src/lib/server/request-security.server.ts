@@ -73,6 +73,8 @@ export async function protectRequest(event: RequestEvent): Promise<Response | nu
 	) {
 		// 10 правок × 5000 символов кириллицы ≈ 100 КБ
 		rule = { policy: limits.translation, bytes: 131_072 };
+	} else if (event.route.id?.startsWith('/translate/interview/')) {
+		rule = { policy: limits.translation, bytes: 8192 };
 	} else if (!isPost && path === '/api/booking/status') {
 		rule = { policy: limits.bookingStatus, bytes: 0 };
 	}

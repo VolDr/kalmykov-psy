@@ -58,6 +58,14 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (blocked) return blocked;
 	void runCleanup();
 	const response = await resolve(event);
+	const isInterview = [event.route.id, event.url.pathname].some((path) =>
+		/^\/(translate\/interview|admin\/translations\/interviews)(\/|$)/.test(path ?? '')
+	);
+	if (isInterview) {
+		response.headers.set('Cache-Control', 'private, no-store');
+		response.headers.set('Referrer-Policy', 'no-referrer');
+		response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+	}
 	if (isAdminRequest(event)) {
 		response.headers.set('Cache-Control', 'private, no-store');
 		response.headers.append('Vary', 'Cookie');
