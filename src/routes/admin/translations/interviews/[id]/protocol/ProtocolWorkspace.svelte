@@ -15,7 +15,14 @@
 	let answers = $state(untrack(() => data.answers));
 	let answersStale = $state(false);
 	const protocolPath = untrack(() => page.url.pathname.replace(/\/$/, ''));
-	const codes = ['П', 'Н', 'И', 'У', 'З', 'Р'] as const;
+	const codes = [
+		['П', 'Долгая пауза'],
+		['Н', 'Неуверенность'],
+		['И', 'Изменение ответа'],
+		['У', 'Просьба пояснить'],
+		['З', 'Трудно ответить'],
+		['Р', 'Расхождение']
+	] as const;
 	const saver = untrack(() =>
 		interviewSaver<Protocol>(
 			`${protocolPath}/save`,
@@ -107,7 +114,7 @@
 		protocol.notes[key] ??= { codes: [], during: '', after: '' };
 		protocol.notes[key][field] = value;
 	}
-	function toggleCode(key: string, code: (typeof codes)[number], checked: boolean) {
+	function toggleCode(key: string, code: (typeof codes)[number][0], checked: boolean) {
 		protocol.notes[key] ??= { codes: [], during: '', after: '' };
 		const previous = protocol.notes[key].codes;
 		protocol.notes[key].codes = checked
@@ -256,10 +263,7 @@
 				(value) => (protocol.instruction = value)
 			)}
 			<h2 class="text-xl font-semibold">Наблюдения и уточнения по пунктам</h2>
-			<p>
-				Обязательные зонды: 7, 13 и 23. П — пауза, Н — неуверенность, И — изменение, У — просьба
-				пояснить, З — трудно ответить, Р — расхождение.
-			</p>
+			<p>Обязательные зонды: 7, 13 и 23.</p>
 			{#each items as item, i (item)}
 				{@const number = i + 1}
 				{@const key = String(number)}
@@ -285,15 +289,18 @@
 						>
 					</p>
 					<div class="mt-3 space-y-3">
-						<div class="flex flex-wrap gap-3">
-							{#each codes as code (code)}
-								<label class="flex items-center gap-1">
+						<div class="flex flex-wrap gap-x-3 gap-y-0.5" role="group" aria-label="Наблюдения">
+							{#each codes as [code, label] (code)}
+								<label
+									class="inline-flex min-h-7 cursor-pointer items-center gap-1.5 text-[13px] leading-tight whitespace-nowrap sm:text-sm"
+								>
 									<input
 										type="checkbox"
+										class="shrink-0"
 										checked={protocol.notes[key]?.codes.includes(code)}
 										onchange={(event) => toggleCode(key, code, event.currentTarget.checked)}
 									/>
-									{code}
+									{label}
 								</label>
 							{/each}
 						</div>
