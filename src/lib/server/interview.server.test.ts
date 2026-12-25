@@ -5,7 +5,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { emptyProtocol } from '#lib/data/interview.js';
-import { forms, scale } from '#lib/data/interview-v4.js';
+import { forms, scales } from '#lib/data/interview-v4.js';
 
 vi.mock('../../index.js', () => ({
 	get db() {
@@ -104,7 +104,7 @@ describe('cognitive interview v4 at the database boundary', () => {
 		expect(forms.M.flatMap((item, index) => (item !== forms.F[index] ? [index + 1] : []))).toEqual([
 			2, 3, 14, 20, 23, 26
 		]);
-		expect(scale).toEqual([
+		expect(scales.M).toEqual([
 			'Совершенно не согласен',
 			'Скорее не согласен',
 			'Немного не согласен',
@@ -112,6 +112,42 @@ describe('cognitive interview v4 at the database boundary', () => {
 			'Скорее согласен',
 			'Полностью согласен'
 		]);
+	});
+
+	it('uses feminine labels on new and previously issued forms without rewriting the legacy snapshot', async () => {
+		const masculine = await create('author', 91, 'M');
+		const feminine = await create('author', 92, 'F');
+		const readScale = async ({ id, token }: { id: string; token: string }) => [
+			(await getParticipant(event({ token }))).questionnaire.scale,
+			(await getProtocol(event({ id }, 'author'))).questionnaire.scale
+		];
+		const storedScale = async (id: string) =>
+			(
+				await pg.query<{ scale: string[] }>(
+					"SELECT questionnaire->'scale' AS scale FROM cognitive_interviews WHERE id = $1",
+					[id]
+				)
+			).rows[0]?.scale;
+		const expected = [
+			'Совершенно не согласна',
+			'Скорее не согласна',
+			'Немного не согласна',
+			'Немного согласна',
+			'Скорее согласна',
+			'Полностью согласна'
+		];
+		expect(await readScale(masculine)).toEqual([scales.M, scales.M]);
+		expect(await readScale(feminine)).toEqual([expected, expected]);
+		expect(await storedScale(feminine.id)).toEqual(expected);
+		await pg.query(
+			"UPDATE cognitive_interviews SET questionnaire = jsonb_set(questionnaire, '{scale}', $1::jsonb) WHERE id = $2",
+			[JSON.stringify(scales.M), feminine.id]
+		);
+		expect(await readScale(feminine)).toEqual([expected, expected]);
+		expect(await storedScale(feminine.id)).toEqual(scales.M);
+		expect((await getParticipant(event({ token: feminine.token }))).questionnaire.items).toEqual(
+			forms.F
+		);
 	});
 
 	it('keeps protocols private and bounds role by session owner, not just login', async () => {

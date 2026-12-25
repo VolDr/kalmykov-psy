@@ -7,7 +7,7 @@ import { db } from '../../index.js';
 import { requireAuth } from './protected.js';
 import { emptyProtocol, participantWrite, protocolWrite } from '#lib/data/interview.js';
 import type { Participant, Protocol } from '#lib/data/interview.js';
-import { forms, formVersion, instructions, scale, type Form } from '#lib/data/interview-v4.js';
+import { forms, formVersion, instructions, scales, type Form } from '#lib/data/interview-v4.js';
 
 // Defined alongside the dedicated manual migration, not generated from the incomplete old ledger.
 const interviews = pgTable('cognitive_interviews', {
@@ -64,6 +64,19 @@ const publicColumns = {
 	finishedAt: interviews.finishedAt
 };
 type PublicRow = Pick<typeof interviews.$inferSelect, keyof typeof publicColumns>;
+function questionnaireForView(row: Pick<PublicRow, 'form' | 'formVersion' | 'questionnaire'>) {
+	const { questionnaire } = row;
+	// Correct the original v4 feminine snapshot on read, without rewriting issued interviews.
+	if (
+		row.form === 'F' &&
+		row.formVersion === formVersion &&
+		questionnaire.scale.length === scales.M.length &&
+		scales.M.every((label, index) => questionnaire.scale[index] === label)
+	) {
+		return { ...questionnaire, scale: scales.F };
+	}
+	return questionnaire;
+}
 const view = (row: PublicRow) => ({
 	form: row.form,
 	formVersion: row.formVersion,
@@ -118,7 +131,7 @@ export async function createInterview(
 		number: options.number,
 		form: options.form,
 		formVersion,
-		questionnaire: { items: forms[options.form], instructions, scale },
+		questionnaire: { items: forms[options.form], instructions, scale: scales[options.form] },
 		digest: scope.digest,
 		expiresAt: scope.expiresAt,
 		participant: {},
@@ -179,7 +192,7 @@ export async function getParticipant(event: RequestEvent) {
 }
 function participantView(row: PublicRow) {
 	return {
-		questionnaire: row.questionnaire,
+		questionnaire: questionnaireForView(row),
 		value: view(row).value,
 		revision: row.participantRevision,
 		finishedAt: row.finishedAt
@@ -202,6 +215,7 @@ export async function getProtocol(event: RequestEvent) {
 		.select({
 			number: interviews.number,
 			form: interviews.form,
+			formVersion: interviews.formVersion,
 			questionnaire: interviews.questionnaire,
 			answers: storedAnswers,
 			answerRevision: interviews.participantRevision,
@@ -215,7 +229,7 @@ export async function getProtocol(event: RequestEvent) {
 	return {
 		number: row.number,
 		form: row.form,
-		questionnaire: row.questionnaire,
+		questionnaire: questionnaireForView(row),
 		answers: row.answers,
 		answerRevision: row.answerRevision,
 		value: { ...emptyProtocol(), ...row.protocol },

@@ -15,10 +15,14 @@ export function interviewSaver<T>(
 	let timer: ReturnType<typeof setTimeout>;
 	let active = true;
 	let backoff = 1000;
-	let status = $state('');
+	let status = $state({ text: '', routine: true });
 	let dirty = $state(false);
 	let conflict = $state<Reply>();
 	let stopped = $state(false);
+
+	function report(text: string, routine = false) {
+		status = { text, routine };
+	}
 
 	function stop() {
 		if (stopped) return;
@@ -28,7 +32,7 @@ export function interviewSaver<T>(
 		conflict = undefined;
 		clearTimeout(timer);
 		inFlight?.abort();
-		status = 'Интервью недоступно: ссылка больше не действует или доступ закрыт.';
+		report('Интервью недоступно: ссылка больше не действует или доступ закрыт.');
 		onClosed?.();
 	}
 	function schedule(ms = 350) {
@@ -64,7 +68,7 @@ export function interviewSaver<T>(
 		const controller = new AbortController();
 		inFlight = controller;
 		const timeout = setTimeout(() => controller.abort(), 12_000);
-		status = 'Сохраняем…';
+		report('Сохраняем…', true);
 		try {
 			const response = await fetch(path, {
 				method: 'POST',
@@ -76,14 +80,14 @@ export function interviewSaver<T>(
 			if (!active || stopped) return;
 			if (denied(response.status)) return stop();
 			if (response.status === 423) {
-				status = 'Ожидаем, пока интервьюер отметит согласие. Не закрывайте страницу.';
+				report('Ожидаем, пока интервьюер отметит согласие. Не закрывайте страницу.');
 				schedule(4000);
 				return;
 			}
 			if ([400, 413, 415].includes(response.status)) {
 				queued ??= pending ? { value: pending.value } : undefined;
 				pending = undefined;
-				status = 'Не удалось сохранить. Проверьте поля и длину записей.';
+				report('Не удалось сохранить. Проверьте поля и длину записей.');
 				return;
 			}
 			if (!response.ok && response.status !== 409) throw new Error('network');
@@ -91,22 +95,25 @@ export function interviewSaver<T>(
 			if (!active || stopped) return;
 			if (response.status === 409) {
 				conflict = reply;
-				status = reply.finishedAt
-					? 'Эта анкета была отправлена ранее.'
-					: 'Есть изменения из другой вкладки. Выберите, какую версию оставить.';
+				report(
+					reply.finishedAt
+						? 'Эта анкета была отправлена ранее.'
+						: 'Есть изменения из другой вкладки. Выберите, какую версию оставить.'
+				);
 				return;
 			}
 			revision = reply.revision;
 			backoff = 1000;
 			pending = undefined;
 			dirty = !!queued;
-			status = 'Сохранено.';
+			report('Сохранено.', true);
 			onAck?.(reply, 'saved');
 			if (queued) schedule(0);
 		} catch {
 			if (!active || stopped) return;
-			status =
-				'Нет связи с сервером. Не закрывайте страницу: отправим изменения после восстановления.';
+			report(
+				'Нет связи с сервером. Не закрывайте страницу: отправим изменения после восстановления.'
+			);
 			schedule(backoff);
 			backoff = Math.min(backoff * 2, 10_000);
 		} finally {
@@ -118,7 +125,7 @@ export function interviewSaver<T>(
 		if (stopped || conflict) return;
 		queued = { value };
 		dirty = true;
-		status = 'Ожидает сохранения…';
+		report('Ожидает сохранения…', true);
 		if (!pending) schedule();
 	}
 	function resolveConflict(keep: boolean) {
@@ -129,7 +136,7 @@ export function interviewSaver<T>(
 		conflict = undefined;
 		queued = pending = undefined;
 		dirty = false;
-		status = 'Загружена сохранённая версия.';
+		report('Загружена сохранённая версия.');
 		if (keep && mine && !remote.finishedAt) queue(mine);
 		else onAck?.(remote, 'remote');
 	}
@@ -168,7 +175,10 @@ export function interviewSaver<T>(
 		mount,
 		stop,
 		get status() {
-			return status;
+			return status.text;
+		},
+		get participantFeedback() {
+			return status.routine ? '' : status.text;
 		},
 		get dirty() {
 			return dirty;
