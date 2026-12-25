@@ -18,7 +18,7 @@ import {
 	createInterview,
 	deleteInterview,
 	getAdminInterviews,
-	getLive,
+	getProtocolAnswers,
 	getParticipant,
 	getProtocol,
 	replaceInterviewToken,
@@ -118,14 +118,18 @@ describe('cognitive interview v4 at the database boundary', () => {
 		const { id, token } = await create();
 		const other = await create('other', 2, 'F');
 		expect((await getAdminInterviews(event({}, 'other'))).map(({ id }) => id)).toEqual([other.id]);
-		await expect(getLive(event({ id }))).rejects.toMatchObject({ status: 404 });
+		await expect(getProtocolAnswers(event({ id }))).rejects.toMatchObject({ status: 404 });
 		await expect(getProtocol(event({ id }, 'other'))).rejects.toMatchObject({ status: 404 });
 		await expect(
 			saveProtocol(
 				event({ id }, 'other', { revision: 0, operation: randomUUID(), value: emptyProtocol() })
 			)
 		).rejects.toMatchObject({ status: 404 });
-		const data = { ...emptyProtocol(), instruction: 'synthetic note' };
+		const data = {
+			...emptyProtocol(),
+			instruction: 'synthetic note',
+			participationConfirmed: true
+		};
 		expect(
 			(
 				await saveProtocol(
@@ -135,8 +139,21 @@ describe('cognitive interview v4 at the database boundary', () => {
 		).toBe(200);
 		expect((await getProtocol(event({ id }, 'author'))).value.instruction).toBe('synthetic note');
 		expect(JSON.stringify(await getParticipant(event({ token })))).not.toContain('synthetic note');
-		expect(JSON.stringify(await getLive(event({ id }, 'author')))).not.toContain('synthetic note');
-		expect(JSON.stringify(await getLive(event({ id }, 'author')))).not.toContain(token);
+		expect(JSON.stringify(await getProtocolAnswers(event({ id }, 'author')))).not.toContain(
+			'synthetic note'
+		);
+		expect(JSON.stringify(await getProtocolAnswers(event({ id }, 'author')))).not.toContain(token);
+		const selection = {
+			revision: 0,
+			operation: randomUUID(),
+			value: { ...participant, age: '31' }
+		};
+		await saveParticipant(event({ token }, null, selection));
+		expect(await getProtocolAnswers(event({ id }, 'author'))).toEqual({
+			answers: participant.answers,
+			revision: 1
+		});
+		await expect(getProtocolAnswers(event({ id }, 'other'))).rejects.toMatchObject({ status: 404 });
 		expect((await getParticipant(event({ token: other.token }))).questionnaire.items).toEqual(
 			forms.F
 		);
@@ -161,15 +178,15 @@ describe('cognitive interview v4 at the database boundary', () => {
 			saveParticipant(event({ token }, null, stale))
 		]);
 		expect(results.map((result) => result.status).sort()).toEqual([200, 409]);
-		const live = await getLive(event({ id }, 'author'));
+		const live = await getProtocolAnswers(event({ id }, 'author'));
 		expect(live.revision).toBe(2);
-		expect(live.finishedAt).toBeNull();
+		expect((await getParticipant(event({ token }))).finishedAt).toBeNull();
 		await expect(
 			saveParticipant(
 				event({ token }, null, { ...change, revision: 2, operation: randomUUID(), finish: true })
 			)
 		).rejects.toMatchObject({ status: 400 });
-		expect(live.value.answers).toEqual({ '1': 6, '2': null });
+		expect(live.answers).toEqual({ '1': 6, '2': null });
 		expect((await getParticipant(event({ token }))).value).not.toHaveProperty('consent');
 	});
 
@@ -201,7 +218,9 @@ describe('cognitive interview v4 at the database boundary', () => {
 		await expect(
 			saveParticipant(event({ token: rotated.token }, null, body))
 		).rejects.toMatchObject({ status: 404 });
-		expect((await getLive(event({ id }, 'author'))).value.answers).toEqual(participant.answers);
+		expect((await getProtocolAnswers(event({ id }, 'author'))).answers).toEqual(
+			participant.answers
+		);
 	});
 	it('opens immediately but requires explicit interviewer consent before collecting data', async () => {
 		const { id, token } = await create('author', 43, 'M', false);
@@ -211,7 +230,7 @@ describe('cognitive interview v4 at the database boundary', () => {
 		await expect(saveParticipant(event({ token }, null, selection))).rejects.toMatchObject({
 			status: 423
 		});
-		expect((await getLive(event({ id }, 'author'))).value.answers).toEqual({});
+		expect((await getProtocolAnswers(event({ id }, 'author'))).answers).toEqual({});
 		const audioOnly = { ...emptyProtocol(), audio: 'agreed' };
 		await saveProtocol(
 			event({ id }, 'author', { revision: 0, operation: randomUUID(), value: audioOnly })
@@ -227,7 +246,9 @@ describe('cognitive interview v4 at the database boundary', () => {
 			})
 		);
 		expect((await saveParticipant(event({ token }, null, selection))).status).toBe(200);
-		expect((await getLive(event({ id }, 'author'))).value.answers).toEqual(participant.answers);
+		expect((await getProtocolAnswers(event({ id }, 'author'))).answers).toEqual(
+			participant.answers
+		);
 	});
 
 	it('hard-deletes only the owned session and never restores it from stale/concurrent writes', async () => {
@@ -256,7 +277,9 @@ describe('cognitive interview v4 at the database boundary', () => {
 		);
 		await expect(getParticipant(event({ token }))).rejects.toMatchObject({ status: 404 });
 		await expect(checkParticipant(event({ token }))).rejects.toMatchObject({ status: 404 });
-		await expect(getLive(event({ id }, 'author'))).rejects.toMatchObject({ status: 404 });
+		await expect(getProtocolAnswers(event({ id }, 'author'))).rejects.toMatchObject({
+			status: 404
+		});
 		await expect(checkProtocol(event({ id }, 'author'))).rejects.toMatchObject({ status: 404 });
 		await expect(saveParticipant(event({ token }, null, write))).rejects.toMatchObject({
 			status: 404

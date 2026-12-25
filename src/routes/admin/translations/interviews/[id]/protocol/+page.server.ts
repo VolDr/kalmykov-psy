@@ -12,11 +12,11 @@ export const load: PageServerLoad = async (event) => {
 	const form = await getProtocol(event);
 	return {
 		...form,
-		probes: probes[form.participant.form],
+		probes: probes[form.form],
 		alternatives,
 		script,
 		wrapup,
 		mandatory,
-		order: form.participant.number % 2 ? (['А', 'Б'] as const) : (['Б', 'А'] as const)
+		order: form.number % 2 ? (['А', 'Б'] as const) : (['Б', 'А'] as const)
 	};
 };

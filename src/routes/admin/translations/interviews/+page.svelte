@@ -40,8 +40,8 @@
 	<a class="underline" href={resolve('/admin/translations')}>Переводы опросников</a>
 	<h1 class="text-2xl font-semibold">Когнитивные интервью · MEAQ-30</h1>
 	<p>
-		Передавайте участнику только первую ссылку. Две другие открываются после входа в аккаунт,
-		который создал интервью.
+		Передавайте участнику только первую ссылку. Ссылка на протокол открывается после входа в
+		аккаунт, который создал интервью.
 	</p>
 	<form
 		method="POST"
@@ -87,7 +87,7 @@
 	{#if form?.issued}
 		{@const id = form.issued.id}
 		<section class="space-y-2 rounded-xl border p-4">
-			<h2 class="text-lg font-semibold">Три ссылки</h2>
+			<h2 class="text-lg font-semibold">Две ссылки</h2>
 			<label class="block"
 				>1. Анкета участника <input
 					class="block w-full min-w-0 rounded-md border border-border bg-background px-2.5 py-2 font-mono text-sm"
@@ -112,12 +112,7 @@
 			<p role="status">{copy}</p>
 			<p>
 				<a class="underline" href={resolve('/admin/translations/interviews/[id]/protocol', { id })}
-					>2. Заполнять протокол интервьюера</a
-				>
-			</p>
-			<p>
-				<a class="underline" href={resolve('/admin/translations/interviews/[id]/live', { id })}
-					>3. Смотреть ответы в реальном времени</a
+					>2. Протокол интервьюера</a
 				>
 			</p>
 		</section>
@@ -141,11 +136,6 @@
 					class="underline"
 					href={resolve('/admin/translations/interviews/[id]/protocol', { id: interview.id })}
 					>Протокол</a
-				>
-				<a
-					class="underline"
-					href={resolve('/admin/translations/interviews/[id]/live', { id: interview.id })}
-					>Смотреть ответы</a
 				>
 				{#if !interview.finishedAt}
 					<form method="POST" action="?/rotate" class="flex items-center gap-2">

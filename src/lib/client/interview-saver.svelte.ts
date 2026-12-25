@@ -3,7 +3,7 @@ import type { Snapshot } from '#lib/data/interview.js';
 export function interviewSaver<T>(
 	path: string,
 	initialRevision: number,
-	onAck?: (state: Snapshot<T> & { finishedAt?: string | null }) => void,
+	onAck?: (state: Snapshot<T> & { finishedAt?: string | null }, source: 'saved' | 'remote') => void,
 	onClosed?: () => void
 ) {
 	type Reply = Snapshot<T> & { finishedAt?: string | null };
@@ -21,6 +21,7 @@ export function interviewSaver<T>(
 	let stopped = $state(false);
 
 	function stop() {
+		if (stopped) return;
 		stopped = true;
 		queued = pending = undefined;
 		dirty = false;
@@ -100,7 +101,7 @@ export function interviewSaver<T>(
 			pending = undefined;
 			dirty = !!queued;
 			status = 'Сохранено.';
-			onAck?.(reply);
+			onAck?.(reply, 'saved');
 			if (queued) schedule(0);
 		} catch {
 			if (!active || stopped) return;
@@ -130,21 +131,23 @@ export function interviewSaver<T>(
 		dirty = false;
 		status = 'Загружена сохранённая версия.';
 		if (keep && mine && !remote.finishedAt) queue(mine);
-		else onAck?.(remote);
+		else onAck?.(remote, 'remote');
 	}
-	function mount() {
+	function mount({ pollAvailability = true } = {}) {
 		active = true;
 		const online = () => {
-			void checkAvailability();
+			if (pollAvailability) void checkAvailability();
 			schedule(0);
 		};
 		const visible = () => {
-			if (!document.hidden) void checkAvailability();
+			if (pollAvailability && !document.hidden) void checkAvailability();
 		};
 		const beforeUnload = (event: BeforeUnloadEvent) => {
 			if (dirty) event.preventDefault();
 		};
-		const interval = setInterval(() => void checkAvailability(), 8000);
+		const interval = pollAvailability
+			? setInterval(() => void checkAvailability(), 8000)
+			: undefined;
 		window.addEventListener('online', online);
 		document.addEventListener('visibilitychange', visible);
 		window.addEventListener('beforeunload', beforeUnload);
@@ -163,6 +166,7 @@ export function interviewSaver<T>(
 		queue,
 		resolveConflict,
 		mount,
+		stop,
 		get status() {
 			return status;
 		},

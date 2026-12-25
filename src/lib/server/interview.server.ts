@@ -185,19 +185,26 @@ function participantView(row: PublicRow) {
 		finishedAt: row.finishedAt
 	};
 }
-export async function getLive(event: RequestEvent) {
+const storedAnswers = sql<
+	Participant['answers']
+>`coalesce(${interviews.participant}->'answers', '{}'::jsonb)`;
+export async function getProtocolAnswers(event: RequestEvent) {
 	const [row] = await db
-		.select(publicColumns)
+		.select({ answers: storedAnswers, revision: interviews.participantRevision })
 		.from(interviews)
 		.where(owning(event.params.id, owner(event)))
 		.limit(1);
 	if (!row) return notFound();
-	return view(row);
+	return row;
 }
 export async function getProtocol(event: RequestEvent) {
 	const [row] = await db
 		.select({
-			...publicColumns,
+			number: interviews.number,
+			form: interviews.form,
+			questionnaire: interviews.questionnaire,
+			answers: storedAnswers,
+			answerRevision: interviews.participantRevision,
 			protocol: interviews.protocol,
 			revision: interviews.protocolRevision
 		})
@@ -206,7 +213,11 @@ export async function getProtocol(event: RequestEvent) {
 		.limit(1);
 	if (!row) return notFound();
 	return {
-		participant: view(row),
+		number: row.number,
+		form: row.form,
+		questionnaire: row.questionnaire,
+		answers: row.answers,
+		answerRevision: row.answerRevision,
 		value: { ...emptyProtocol(), ...row.protocol },
 		revision: row.revision
 	};
