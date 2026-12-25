@@ -4,7 +4,12 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { interviewSaver } from '#lib/client/interview-saver.svelte.js';
-	import { emptyProtocol, type Participant, type Protocol } from '#lib/data/interview.js';
+	import {
+		interviewCodes as codes,
+		emptyProtocol,
+		type Participant,
+		type Protocol
+	} from '#lib/data/interview.js';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -27,14 +32,7 @@
 	let answers = $state(untrack(() => data.answers));
 	let answersStale = $state(false);
 	const protocolPath = untrack(() => page.url.pathname.replace(/\/$/, ''));
-	const codes = [
-		['П', 'Долгая пауза'],
-		['Н', 'Неуверенность'],
-		['И', 'Изменение ответа'],
-		['У', 'Просьба пояснить'],
-		['З', 'Трудно ответить'],
-		['Р', 'Расхождение']
-	] as const;
+
 	const saver = untrack(() =>
 		interviewSaver<Protocol>(
 			`${protocolPath}/save`,

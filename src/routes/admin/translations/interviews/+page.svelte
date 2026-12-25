@@ -137,6 +137,13 @@
 					href={resolve('/admin/translations/interviews/[id]/protocol', { id: interview.id })}
 					>Протокол</a
 				>
+				<a
+					class="underline"
+					href={resolve('/admin/translations/interviews/[id]/export.md', { id: interview.id })}
+					download
+					data-sveltekit-preload-data="off"
+					data-sveltekit-reload>Скачать Markdown</a
+				>
 				{#if !interview.finishedAt}
 					<form method="POST" action="?/rotate" class="flex items-center gap-2">
 						<input type="hidden" name="id" value={interview.id} />

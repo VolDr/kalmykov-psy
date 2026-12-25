@@ -215,6 +215,32 @@ export async function getProtocolAnswers(event: RequestEvent) {
 	if (!row) return notFound();
 	return row;
 }
+function protocolView(
+	row: Pick<
+		typeof interviews.$inferSelect,
+		'number' | 'form' | 'formVersion' | 'questionnaire' | 'protocol'
+	>,
+	answers: Participant['answers'],
+	answerRevision: number,
+	revision: number
+) {
+	const questionnaire = questionnaireForView(row);
+	// The protocol preserves the distinction between issued wording and the current display.
+	const issuedItemText: Record<number, string> = {};
+	row.questionnaire.items.forEach((text, i) => {
+		if (questionnaire.items[i] !== text) issuedItemText[i + 1] = text;
+	});
+	return {
+		number: row.number,
+		form: row.form,
+		questionnaire,
+		issuedItemText,
+		answers,
+		answerRevision,
+		value: { ...emptyProtocol(), ...row.protocol },
+		revision
+	};
+}
 export async function getProtocol(event: RequestEvent) {
 	const [row] = await db
 		.select({
@@ -231,21 +257,32 @@ export async function getProtocol(event: RequestEvent) {
 		.where(owning(event.params.id, owner(event)))
 		.limit(1);
 	if (!row) return notFound();
-	const questionnaire = questionnaireForView(row);
-	// The protocol preserves the distinction between issued wording and the current display.
-	const issuedItemText: Record<number, string> = {};
-	row.questionnaire.items.forEach((text, i) => {
-		if (questionnaire.items[i] !== text) issuedItemText[i + 1] = text;
-	});
+	return protocolView(row, row.answers, row.answerRevision, row.revision);
+}
+export async function getInterviewExport(event: RequestEvent) {
+	const [row] = await db
+		.select({
+			number: interviews.number,
+			form: interviews.form,
+			formVersion: interviews.formVersion,
+			questionnaire: interviews.questionnaire,
+			participant: interviews.participant,
+			answerRevision: interviews.participantRevision,
+			protocol: interviews.protocol,
+			revision: interviews.protocolRevision
+		})
+		.from(interviews)
+		.where(owning(event.params.id, owner(event)))
+		.limit(1);
+	if (!row) return notFound();
 	return {
-		number: row.number,
-		form: row.form,
-		questionnaire,
-		issuedItemText,
-		answers: row.answers,
-		answerRevision: row.answerRevision,
-		value: { ...emptyProtocol(), ...row.protocol },
-		revision: row.revision
+		...protocolView(row, row.participant.answers ?? {}, row.answerRevision, row.revision),
+		formVersion: row.formVersion,
+		participant: {
+			age: row.participant.age,
+			gender: row.participant.gender,
+			education: row.participant.education
+		}
 	};
 }
 // Bounded JSON, required exact same origin on writes (also for cookie-authenticated requests).

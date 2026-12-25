@@ -6,6 +6,7 @@ import {
 	script,
 	closingPrompts
 } from '#lib/server/interview-prompts.server.js';
+import { alternativeOrder } from '#lib/data/interview.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
@@ -17,6 +18,6 @@ export const load: PageServerLoad = async (event) => {
 		script,
 		closing: closingPrompts(form.form),
 		mandatory,
-		order: form.number % 2 ? (['А', 'Б'] as const) : (['Б', 'А'] as const)
+		order: alternativeOrder(form.number)
 	};
 };

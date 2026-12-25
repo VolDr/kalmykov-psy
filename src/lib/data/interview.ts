@@ -79,3 +79,14 @@ export const emptyProtocol = (): Protocol => ({
 	alternativePreference: '',
 	closing: ''
 });
+
+export const interviewCodes = [
+	['П', 'Долгая пауза'],
+	['Н', 'Неуверенность'],
+	['И', 'Изменение ответа'],
+	['У', 'Просьба пояснить'],
+	['З', 'Трудно ответить'],
+	['Р', 'Расхождение']
+] as const;
+export const alternativeOrder = (number: number) =>
+	number % 2 ? (['А', 'Б'] as const) : (['Б', 'А'] as const);

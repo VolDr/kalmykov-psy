@@ -6,6 +6,7 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { emptyProtocol } from '#lib/data/interview.js';
 import { forms, scales } from '#lib/data/interview-v4.js';
+import { renderInterviewMarkdown } from './interview-markdown.server.js';
 import { probes } from './interview-prompts.server.js';
 
 vi.mock('../../index.js', () => ({
@@ -14,6 +15,7 @@ vi.mock('../../index.js', () => ({
 	}
 }));
 import {
+	getInterviewExport,
 	checkParticipant,
 	checkProtocol,
 	createInterview,
@@ -218,6 +220,72 @@ describe('cognitive interview v4 at the database boundary', () => {
 		);
 	});
 
+	it('exports a single saved questionnaire and interview as private, inert Markdown', async () => {
+		const { id, token } = await create('export-owner', 102, 'F');
+		const safeNote = 'Дословная запись\n## Не заголовок\n![не ссылка](image.png)';
+		await saveParticipant(
+			event({ token }, null, {
+				revision: 0,
+				operation: randomUUID(),
+				value: { ...participant, age: '34', education: 'высшее', answers: { 1: 2, 2: null } }
+			})
+		);
+		const value = {
+			...emptyProtocol(),
+			participationConfirmed: true,
+			notes: { 1: { codes: ['П', 'У'], during: safeNote, after: 'после уточнения' } },
+			paraphrases: { 7: 'пересказ семь', 13: 'тринадцать', 23: 'двадцать три' },
+			scaleDiscussion: 'сравнение шкалы',
+			alternative7: 'реакция семь',
+			alternative13: 'реакция тринадцать',
+			alternativeA: 'реакция А',
+			alternativeB: 'реакция Б',
+			alternativePreference: 'выбор формулировки',
+			closing: 'завершение'
+		};
+		await saveProtocol(
+			event({ id }, 'export-owner', { revision: 0, operation: randomUUID(), value })
+		);
+		const rows = () =>
+			pg.query('SELECT * FROM cognitive_interviews WHERE id=$1', [id]).then((x) => x.rows);
+		const before = await rows();
+		const read = async () =>
+			renderInterviewMarkdown(await getInterviewExport(event({ id }, 'export-owner')));
+		const md = await read();
+		expect(md.match(/^### Пункт \d+$/gm)).toHaveLength(30);
+		expect(md).toContain('2 — Скорее не согласна');
+		expect(md).toContain('Пропущено');
+		expect(md).toContain('Нет сохранённого ответа');
+		for (const text of [
+			'34',
+			'высшее',
+			'Долгая пауза; Просьба пояснить',
+			'после уточнения',
+			...Object.values(value.paraphrases),
+			value.alternative7,
+			value.alternative13,
+			value.alternativeA,
+			value.alternativeB,
+			value.alternativePreference,
+			value.scaleDiscussion,
+			value.closing
+		])
+			expect(md).toContain(text);
+		expect(md).toContain('Б → А');
+		expect(md).toContain('    ## Не заголовок\n    ![не ссылка](image.png)');
+		expect(md).not.toContain(id);
+		expect(md).not.toContain(token);
+		expect(md).not.toContain('export-owner');
+		expect(await read()).toBe(md);
+		for (const e of [
+			event({ id }),
+			event({ id }, 'secondary-owner'),
+			event({ id: randomUUID() }, 'export-owner'),
+			event({ id: token }, 'export-owner')
+		])
+			await expect(getInterviewExport(e)).rejects.toMatchObject({ status: 404 });
+		expect(await rows()).toEqual(before);
+	});
 	it('keeps protocols private and bounds role by session owner, not just login', async () => {
 		const { id, token } = await create();
 		const other = await create('other', 2, 'F');
