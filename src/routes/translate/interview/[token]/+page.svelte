@@ -115,9 +115,9 @@
 		<div
 			aria-live="polite"
 			class="sticky bottom-1 z-10 rounded-md bg-background/95 text-sm text-muted-foreground"
-			class:p-2={!!saver.status}
+			class:p-2={!!saver.participantFeedback}
 		>
-			{saver.status}
+			{saver.participantFeedback}
 			{#if saver.conflict}
 				<button type="button" class="mr-3 underline" onclick={() => saver.resolveConflict(false)}
 					>Показать сохранённую версию</button
