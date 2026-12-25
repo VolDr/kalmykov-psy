@@ -4,7 +4,7 @@ import {
 	mandatory,
 	probes,
 	script,
-	wrapup
+	closingPrompts
 } from '#lib/server/interview-prompts.server.js';
 import type { PageServerLoad } from './$types';
 
@@ -15,7 +15,7 @@ export const load: PageServerLoad = async (event) => {
 		probes: probes[form.form],
 		alternatives,
 		script,
-		wrapup,
+		closing: closingPrompts(form.form),
 		mandatory,
 		order: form.number % 2 ? (['А', 'Б'] as const) : (['Б', 'А'] as const)
 	};

@@ -1,11 +1,12 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { readFileSync } from 'node:fs';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { emptyProtocol } from '#lib/data/interview.js';
 import { forms, scales } from '#lib/data/interview-v4.js';
+import { probes } from './interview-prompts.server.js';
 
 vi.mock('../../index.js', () => ({
 	get db() {
@@ -113,6 +114,73 @@ describe('cognitive interview v4 at the database boundary', () => {
 			'Полностью согласен'
 		]);
 	});
+
+	// Independent reference: v4 participant pages 1–2 and interviewer pages 4–7, both forms.
+	// SHA-256 over 30 ordered, unnumbered strings joined by LF, folding PDF line wraps to spaces.
+	it('matches every statement and its separately transcribed probe in the two v4 source forms', () => {
+		const hash = (lines: readonly string[]) =>
+			createHash('sha256').update(lines.join('\n')).digest('hex');
+		expect([hash(forms.M), hash(probes.M), hash(forms.F), hash(probes.F)]).toEqual([
+			'ca97a0cd247a6561d8164ca29512ff036eb30c7212d9596efcaca52f450281ec',
+			'a07d52f59e349eced3f129ccb5c8c0f2b7de0910003720e09e6348e39e275a4d',
+			'f5f2202a1b67a5cacceb84c9d22b0fcda7fdcdd7c8eb9a65faf5e72d7939e362',
+			'd76f52864f9bbb75576ca405e606f5394a98d2827851dfec6df032c16ddb7ced'
+		]);
+	});
+
+	it.each(['M', 'F'] as const)(
+		'restores exactly the legacy %s display without changing the saved session',
+		async (form) => {
+			const { id, token } = await create('author', form === 'M' ? 93 : 94, form);
+			expect((await getProtocol(event({ id }, 'author'))).issuedItemText).toEqual({});
+			const original = [...forms[form]] as string[];
+			original[8] =
+				'Когда мне нужно сделать что-то важное, я ловлю себя на том, что вместо этого занимаюсь кучей';
+			original[9] =
+				'Когда у меня появляются тяжелые воспоминания, я стараюсь переключить внимание на что-то';
+			const saved = { ...participant, answers: { '9': 4, '10': 2 } };
+			await saveParticipant(
+				event({ token }, null, { revision: 0, operation: randomUUID(), value: saved })
+			);
+			const notes = {
+				...emptyProtocol(),
+				participationConfirmed: true,
+				notes: { '10': { codes: ['П'], during: 'во время', after: 'после' } }
+			};
+			await saveProtocol(
+				event({ id }, 'author', { revision: 0, operation: randomUUID(), value: notes })
+			);
+			await pg.query(
+				"UPDATE cognitive_interviews SET questionnaire = jsonb_set(questionnaire, '{items}', $1::jsonb), finished_at = now() WHERE id = $2",
+				[JSON.stringify(original), id]
+			);
+			const raw = () =>
+				pg.query('SELECT * FROM cognitive_interviews WHERE id = $1', [id]).then((r) => r.rows);
+			const before = await raw();
+			for (let reload = 0; reload < 2; reload++) {
+				const shown = await getParticipant(event({ token }));
+				const protocol = await getProtocol(event({ id }, 'author'));
+				expect(shown.questionnaire.items).toEqual(forms[form]);
+				expect(protocol.questionnaire.items).toEqual(forms[form]);
+				expect(protocol.issuedItemText).toEqual({ 9: original[8], 10: original[9] });
+				expect(shown.value.answers).toEqual(saved.answers);
+				expect(protocol.value.notes).toEqual(notes.notes);
+			}
+			expect(await raw()).toEqual(before);
+			original[8] = 'Другая редакция.';
+			await pg.query(
+				"UPDATE cognitive_interviews SET questionnaire = jsonb_set(questionnaire, '{items}', $1::jsonb) WHERE id = $2",
+				[JSON.stringify(original), id]
+			);
+			expect((await getParticipant(event({ token }))).questionnaire.items[8]).toBe(original[8]);
+			await pg.query(
+				"UPDATE cognitive_interviews SET form_version = 'other-test-version' WHERE id = $1",
+				[id]
+			);
+			expect((await getParticipant(event({ token }))).questionnaire.items).toEqual(original);
+			expect((await getProtocol(event({ id }, 'author'))).issuedItemText).toEqual({});
+		}
+	);
 
 	it('uses feminine labels on new and previously issued forms without rewriting the legacy snapshot', async () => {
 		const masculine = await create('author', 91, 'M');

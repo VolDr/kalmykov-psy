@@ -64,18 +64,23 @@ const publicColumns = {
 	finishedAt: interviews.finishedAt
 };
 type PublicRow = Pick<typeof interviews.$inferSelect, keyof typeof publicColumns>;
+// Two v4 statements lost their final printed line when a paper form was transcribed.
+// Only repair the exact known legacy strings, at their own indices, when serving a view.
+const legacyItems: Readonly<Record<number, string>> = {
+	8: 'Когда мне нужно сделать что-то важное, я ловлю себя на том, что вместо этого занимаюсь кучей',
+	9: 'Когда у меня появляются тяжелые воспоминания, я стараюсь переключить внимание на что-то'
+};
 function questionnaireForView(row: Pick<PublicRow, 'form' | 'formVersion' | 'questionnaire'>) {
 	const { questionnaire } = row;
-	// Correct the original v4 feminine snapshot on read, without rewriting issued interviews.
-	if (
+	if (row.formVersion !== formVersion) return questionnaire;
+	const items = questionnaire.items.map((text, i) =>
+		legacyItems[i] === text ? forms[row.form][i] : text
+	);
+	const oldFeminineScale =
 		row.form === 'F' &&
-		row.formVersion === formVersion &&
 		questionnaire.scale.length === scales.M.length &&
-		scales.M.every((label, index) => questionnaire.scale[index] === label)
-	) {
-		return { ...questionnaire, scale: scales.F };
-	}
-	return questionnaire;
+		scales.M.every((label, index) => questionnaire.scale[index] === label);
+	return { ...questionnaire, items, scale: oldFeminineScale ? scales.F : questionnaire.scale };
 }
 const view = (row: PublicRow) => ({
 	form: row.form,
@@ -226,10 +231,17 @@ export async function getProtocol(event: RequestEvent) {
 		.where(owning(event.params.id, owner(event)))
 		.limit(1);
 	if (!row) return notFound();
+	const questionnaire = questionnaireForView(row);
+	// The protocol preserves the distinction between issued wording and the current display.
+	const issuedItemText: Record<number, string> = {};
+	row.questionnaire.items.forEach((text, i) => {
+		if (questionnaire.items[i] !== text) issuedItemText[i + 1] = text;
+	});
 	return {
 		number: row.number,
 		form: row.form,
-		questionnaire: questionnaireForView(row),
+		questionnaire,
+		issuedItemText,
 		answers: row.answers,
 		answerRevision: row.answerRevision,
 		value: { ...emptyProtocol(), ...row.protocol },
