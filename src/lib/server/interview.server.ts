@@ -5,12 +5,7 @@ import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import { integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { db } from '../../index.js';
 import { requireAuth } from './protected.js';
-import {
-	emptyParticipant,
-	emptyProtocol,
-	participantWrite,
-	protocolWrite
-} from '#lib/data/interview.js';
+import { emptyProtocol, participantWrite, protocolWrite } from '#lib/data/interview.js';
 import type { Participant, Protocol } from '#lib/data/interview.js';
 import { forms, formVersion, instructions, scale, type Form } from '#lib/data/interview-v4.js';
 
@@ -77,8 +72,15 @@ const view = (row: PublicRow) => ({
 	updatedAt: row.updatedAt,
 	finishedAt: row.finishedAt,
 	revision: row.participantRevision,
-	value: { ...emptyParticipant(), ...row.participant }
+	value: {
+		age: row.participant.age ?? '',
+		gender: row.participant.gender ?? '',
+		education: row.participant.education ?? '',
+		answers: row.participant.answers ?? {}
+	} satisfies Participant
 });
+// Only the interviewer's explicit confirmation permits saving participant data.
+const consentRecorded = sql<boolean>`coalesce(${interviews.protocol} @> '{"participationConfirmed":true}'::jsonb, false)`;
 const issueToken = (days: number) => {
 	const token = randomBytes(32).toString('hex');
 	return {
@@ -96,6 +98,7 @@ export function getAdminInterviews(event: RequestEvent) {
 			createdAt: interviews.createdAt,
 			expiresAt: interviews.expiresAt,
 			revokedAt: interviews.revokedAt,
+			participationConfirmed: consentRecorded,
 			finishedAt: interviews.finishedAt
 		})
 		.from(interviews)
@@ -104,7 +107,7 @@ export function getAdminInterviews(event: RequestEvent) {
 }
 export async function createInterview(
 	event: RequestEvent,
-	options: { number: number; form: Form; days: number }
+	options: { number: number; form: Form; days: number; participationConfirmed?: boolean }
 ) {
 	const username = owner(event);
 	const scope = issueToken(options.days);
@@ -120,7 +123,7 @@ export async function createInterview(
 		expiresAt: scope.expiresAt,
 		participant: {},
 		participantRevision: 0,
-		protocol: {},
+		protocol: options.participationConfirmed ? { participationConfirmed: true } : {},
 		protocolRevision: 0
 	});
 	return { id, token: scope.token };
@@ -147,6 +150,24 @@ export async function revokeInterviewToken(event: RequestEvent, id: string) {
 		.returning({ id: interviews.id });
 	if (!row) return notFound();
 }
+export async function deleteInterview(event: RequestEvent, id: string) {
+	const [row] = await db
+		.delete(interviews)
+		.where(owning(id, owner(event)))
+		.returning({ id: interviews.id });
+	if (!row) return notFound();
+}
+async function checkAvailability(scope: ReturnType<typeof owning>) {
+	const [row] = await db.select({ id: interviews.id }).from(interviews).where(scope).limit(1);
+	if (!row) return notFound();
+	return new Response(null, { status: 204 });
+}
+export function checkParticipant(event: RequestEvent) {
+	return checkAvailability(participating(event.params.token));
+}
+export function checkProtocol(event: RequestEvent) {
+	return checkAvailability(owning(event.params.id, owner(event)));
+}
 export async function getParticipant(event: RequestEvent) {
 	const [row] = await db
 		.select(publicColumns)
@@ -154,21 +175,36 @@ export async function getParticipant(event: RequestEvent) {
 		.where(participating(event.params.token))
 		.limit(1);
 	if (!row) return notFound();
-	return view(row);
+	return participantView(row);
 }
-export async function getLive(event: RequestEvent) {
+function participantView(row: PublicRow) {
+	return {
+		questionnaire: row.questionnaire,
+		value: view(row).value,
+		revision: row.participantRevision,
+		finishedAt: row.finishedAt
+	};
+}
+const storedAnswers = sql<
+	Participant['answers']
+>`coalesce(${interviews.participant}->'answers', '{}'::jsonb)`;
+export async function getProtocolAnswers(event: RequestEvent) {
 	const [row] = await db
-		.select(publicColumns)
+		.select({ answers: storedAnswers, revision: interviews.participantRevision })
 		.from(interviews)
 		.where(owning(event.params.id, owner(event)))
 		.limit(1);
 	if (!row) return notFound();
-	return view(row);
+	return row;
 }
 export async function getProtocol(event: RequestEvent) {
 	const [row] = await db
 		.select({
-			...publicColumns,
+			number: interviews.number,
+			form: interviews.form,
+			questionnaire: interviews.questionnaire,
+			answers: storedAnswers,
+			answerRevision: interviews.participantRevision,
 			protocol: interviews.protocol,
 			revision: interviews.protocolRevision
 		})
@@ -177,7 +213,11 @@ export async function getProtocol(event: RequestEvent) {
 		.limit(1);
 	if (!row) return notFound();
 	return {
-		participant: view(row),
+		number: row.number,
+		form: row.form,
+		questionnaire: row.questionnaire,
+		answers: row.answers,
+		answerRevision: row.answerRevision,
 		value: { ...emptyProtocol(), ...row.protocol },
 		revision: row.revision
 	};
@@ -217,7 +257,9 @@ export async function saveParticipant(event: RequestEvent) {
 	const scope = participating(event.params.token);
 	const input = participantWrite.safeParse(await readBody(event, 8192));
 	if (!input.success) error(400, 'Проверьте ответы и демографические данные.');
-	const { value, revision, operation, finish } = input.data;
+	const { revision, operation } = input.data;
+	const { age, gender, education, answers } = input.data.value;
+	const value = { age, gender, education, answers };
 	// Compare-and-swap is atomic across devices and revocation. A completed response is frozen.
 	const [saved] = await db
 		.update(interviews)
@@ -225,19 +267,32 @@ export async function saveParticipant(event: RequestEvent) {
 			participant: value,
 			participantRevision: revision + 1,
 			participantOperation: operation,
-			updatedAt: now(),
-			...(finish ? { finishedAt: now() } : {})
+			updatedAt: now()
 		})
-		.where(and(scope, isNull(interviews.finishedAt), eq(interviews.participantRevision, revision)))
+		.where(
+			and(
+				scope,
+				consentRecorded,
+				isNull(interviews.finishedAt),
+				eq(interviews.participantRevision, revision)
+			)
+		)
 		.returning(publicColumns);
-	if (saved) return Response.json(view(saved));
+	if (saved) return Response.json(participantView(saved));
 	const [current] = await db
-		.select({ ...publicColumns, operation: interviews.participantOperation })
+		.select({
+			...publicColumns,
+			operation: interviews.participantOperation,
+			confirmed: consentRecorded
+		})
 		.from(interviews)
 		.where(scope)
 		.limit(1);
 	if (!current) return notFound();
-	return Response.json(view(current), { status: current.operation === operation ? 200 : 409 });
+	if (!current.confirmed) error(423, 'Интервьюер ещё не отметил согласие.');
+	return Response.json(participantView(current), {
+		status: current.operation === operation ? 200 : 409
+	});
 }
 export async function saveProtocol(event: RequestEvent) {
 	const scope = owning(event.params.id, owner(event));

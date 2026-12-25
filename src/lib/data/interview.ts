@@ -4,7 +4,6 @@ const small = z.string().trim().max(120);
 const memo = z.string().trim().max(2000);
 const questionKey = z.string().regex(/^(?:[1-9]|[12][0-9]|30)$/);
 export const participantData = z.strictObject({
-	consent: z.literal(true),
 	age: z.union([z.literal(''), z.string().regex(/^(?:[1-9][0-9]?|1[0-2][0-9]|130)$/)]),
 	gender: small,
 	education: small,
@@ -43,16 +42,16 @@ export const protocolData = z.strictObject({
 const write = { revision: z.number().int().nonnegative(), operation: z.uuid() };
 export const participantWrite = z.strictObject({
 	...write,
-	value: participantData,
-	finish: z.boolean()
+	// A tab from the previous release can save a draft, but cannot finalize or authorize it.
+	value: participantData.extend({ consent: z.literal(true).optional() }),
+	finish: z.literal(false).optional()
 });
 export const protocolWrite = z.strictObject({ ...write, value: protocolData });
 export type Participant = z.infer<typeof participantData>;
 export type Protocol = z.infer<typeof protocolData>;
-export type Write<T> = { revision: number; operation: string; value: T; finish?: boolean };
+export type Write<T> = { revision: number; operation: string; value: T };
 export type Snapshot<T> = { value: T; revision: number };
-export const emptyParticipant = (): Omit<Participant, 'consent'> & { consent: boolean } => ({
-	consent: false,
+export const emptyParticipant = (): Participant => ({
 	age: '',
 	gender: '',
 	education: '',

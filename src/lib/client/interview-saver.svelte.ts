@@ -3,25 +3,57 @@ import type { Snapshot } from '#lib/data/interview.js';
 export function interviewSaver<T>(
 	path: string,
 	initialRevision: number,
-	onAck?: (state: Snapshot<T> & { finishedAt?: string | null }) => void
+	onAck?: (state: Snapshot<T> & { finishedAt?: string | null }, source: 'saved' | 'remote') => void,
+	onClosed?: () => void
 ) {
 	type Reply = Snapshot<T> & { finishedAt?: string | null };
 	let revision = initialRevision;
-	let queued: { value: T; finish?: boolean } | undefined;
-	let pending: { revision: number; value: T; finish?: boolean; operation: string } | undefined;
+	let queued: { value: T } | undefined;
+	let pending: { revision: number; value: T; operation: string } | undefined;
 	let inFlight: AbortController | undefined;
+	let checking: AbortController | undefined;
 	let timer: ReturnType<typeof setTimeout>;
 	let active = true;
 	let backoff = 1000;
 	let status = $state('');
 	let dirty = $state(false);
-	let finishing = $state(false);
 	let conflict = $state<Reply>();
 	let stopped = $state(false);
 
+	function stop() {
+		if (stopped) return;
+		stopped = true;
+		queued = pending = undefined;
+		dirty = false;
+		conflict = undefined;
+		clearTimeout(timer);
+		inFlight?.abort();
+		status = 'Интервью недоступно: ссылка больше не действует или доступ закрыт.';
+		onClosed?.();
+	}
 	function schedule(ms = 350) {
 		clearTimeout(timer);
-		timer = setTimeout(() => void flush(), ms);
+		if (!stopped) timer = setTimeout(() => void flush(), ms);
+	}
+	const denied = (code: number) => [401, 403, 404, 410].includes(code);
+	async function checkAvailability() {
+		if (!active || stopped || checking || document.hidden) return;
+		const controller = new AbortController();
+		checking = controller;
+		const timeout = setTimeout(() => controller.abort(), 6500);
+		try {
+			const response = await fetch(path, {
+				method: 'HEAD',
+				signal: controller.signal,
+				cache: 'no-store'
+			});
+			if (active && !stopped && denied(response.status)) stop();
+		} catch {
+			/* Offline is not revocation; pending changes stay in this tab. */
+		} finally {
+			clearTimeout(timeout);
+			checking = undefined;
+		}
 	}
 	async function flush() {
 		if (!active || stopped || conflict || inFlight || (!queued && !pending)) return;
@@ -41,44 +73,38 @@ export function interviewSaver<T>(
 				signal: controller.signal,
 				cache: 'no-store'
 			});
-			if (!active) return;
-			if (response.status === 404 || response.status === 403) {
-				stopped = true;
-				finishing = false;
-				status = 'Ссылка или вход больше не действуют. Последние изменения не сохранены.';
+			if (!active || stopped) return;
+			if (denied(response.status)) return stop();
+			if (response.status === 423) {
+				status = 'Ожидаем, пока интервьюер отметит согласие. Не закрывайте страницу.';
+				schedule(4000);
 				return;
 			}
 			if ([400, 413, 415].includes(response.status)) {
-				// Keep the latest value on screen and let the next valid edit replace the rejected write.
-				queued ??= pending
-					? { value: pending.value, finish: pending.finish === undefined ? undefined : false }
-					: undefined;
+				queued ??= pending ? { value: pending.value } : undefined;
 				pending = undefined;
-				finishing = false;
 				status = 'Не удалось сохранить. Проверьте поля и длину записей.';
 				return;
 			}
 			if (!response.ok && response.status !== 409) throw new Error('network');
 			const reply: Reply = await response.json();
-			if (!active) return;
+			if (!active || stopped) return;
 			if (response.status === 409) {
 				conflict = reply;
-				finishing = false;
 				status = reply.finishedAt
-					? 'Ответы уже отправлены в другой вкладке.'
+					? 'Эта анкета была отправлена ранее.'
 					: 'Есть изменения из другой вкладки. Выберите, какую версию оставить.';
 				return;
 			}
 			revision = reply.revision;
 			backoff = 1000;
 			pending = undefined;
-			finishing = queued?.finish === true;
 			dirty = !!queued;
-			status = reply.finishedAt ? 'Анкета отправлена.' : 'Сохранено.';
-			onAck?.(reply);
+			status = 'Сохранено.';
+			onAck?.(reply, 'saved');
 			if (queued) schedule(0);
 		} catch {
-			if (!active) return;
+			if (!active || stopped) return;
 			status =
 				'Нет связи с сервером. Не закрывайте страницу: отправим изменения после восстановления.';
 			schedule(backoff);
@@ -88,13 +114,12 @@ export function interviewSaver<T>(
 			inFlight = undefined;
 		}
 	}
-	function queue(value: T, finish?: boolean) {
-		if (stopped || conflict || finishing) return;
-		queued = { value, finish };
+	function queue(value: T) {
+		if (stopped || conflict) return;
+		queued = { value };
 		dirty = true;
-		finishing = finish === true;
 		status = 'Ожидает сохранения…';
-		schedule(finish ? 0 : 350);
+		if (!pending) schedule();
 	}
 	function resolveConflict(keep: boolean) {
 		const remote = conflict;
@@ -106,21 +131,34 @@ export function interviewSaver<T>(
 		dirty = false;
 		status = 'Загружена сохранённая версия.';
 		if (keep && mine && !remote.finishedAt) queue(mine);
-		else onAck?.(remote);
+		else onAck?.(remote, 'remote');
 	}
-	function mount() {
+	function mount({ pollAvailability = true } = {}) {
 		active = true;
-		const online = () => schedule(0);
+		const online = () => {
+			if (pollAvailability) void checkAvailability();
+			schedule(0);
+		};
+		const visible = () => {
+			if (pollAvailability && !document.hidden) void checkAvailability();
+		};
 		const beforeUnload = (event: BeforeUnloadEvent) => {
 			if (dirty) event.preventDefault();
 		};
+		const interval = pollAvailability
+			? setInterval(() => void checkAvailability(), 8000)
+			: undefined;
 		window.addEventListener('online', online);
+		document.addEventListener('visibilitychange', visible);
 		window.addEventListener('beforeunload', beforeUnload);
 		return () => {
 			active = false;
+			clearInterval(interval);
 			clearTimeout(timer);
 			inFlight?.abort();
+			checking?.abort();
 			window.removeEventListener('online', online);
+			document.removeEventListener('visibilitychange', visible);
 			window.removeEventListener('beforeunload', beforeUnload);
 		};
 	}
@@ -128,6 +166,7 @@ export function interviewSaver<T>(
 		queue,
 		resolveConflict,
 		mount,
+		stop,
 		get status() {
 			return status;
 		},
@@ -139,9 +178,6 @@ export function interviewSaver<T>(
 		},
 		get stopped() {
 			return stopped;
-		},
-		get finishing() {
-			return finishing;
 		}
 	};
 }

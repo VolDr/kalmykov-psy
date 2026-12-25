@@ -3,28 +3,28 @@
 	import { page } from '$app/state';
 	import { beforeNavigate } from '$app/navigation';
 	import { interviewSaver } from '#lib/client/interview-saver.svelte.js';
+	import { emptyParticipant, type Participant } from '#lib/data/interview.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	let participant = $state(untrack(() => data.value));
 	let finished = $state(untrack(() => !!data.finishedAt));
 	let mounted = $state(false);
-	let appliedConsent = $state(untrack(() => data.value.consent));
 	const saver = untrack(() =>
-		interviewSaver<typeof participant>(
+		interviewSaver<Participant>(
 			`${page.url.pathname.replace(/\/$/, '')}/save`,
 			data.revision,
 			(state) => {
 				if (!saver.dirty) participant = state.value;
-				if (state.value.consent) appliedConsent = true;
 				if (state.finishedAt) finished = true;
+			},
+			() => {
+				participant = emptyParticipant();
 			}
 		)
 	);
 	const { items, scale, instructions } = $derived(data.questionnaire);
-	const disabled = $derived(
-		!mounted || finished || saver.finishing || saver.stopped || !!saver.conflict
-	);
+	const disabled = $derived(!mounted || finished || saver.stopped || !!saver.conflict);
 	onMount(() => {
 		mounted = true;
 		return saver.mount();
@@ -37,157 +37,97 @@
 		)
 			cancel();
 	});
-
-	function save(final = false) {
-		if (participant.consent) saver.queue($state.snapshot(participant), final);
+	function setField(field: 'age' | 'gender' | 'education', value: string) {
+		participant[field] = field === 'age' ? value.replace(/[^0-9]/g, '') : value;
+		saver.queue($state.snapshot(participant));
 	}
-	function select(index: number, answer: number | null) {
-		participant.answers[String(index)] = answer;
-		save();
+	function select(number: number, answer: number) {
+		participant.answers[String(number)] = answer;
+		saver.queue($state.snapshot(participant));
 	}
 </script>
 
 <svelte:head><title>Когнитивное интервью · MEAQ-30</title></svelte:head>
 
-<section class="mx-auto max-w-3xl space-y-5 px-4 py-8">
-	<h1 class="text-3xl font-semibold">Когнитивное интервью · MEAQ-30</h1>
-	<p>Участник № {data.number}</p>
-	{#if finished}
-		<p role="status" class="rounded-xl border p-5">Анкета отправлена. Спасибо за участие.</p>
+<section
+	lang="ru"
+	class="mx-auto w-full max-w-3xl space-y-4 px-2 py-5 sm:space-y-6 sm:px-5 sm:py-8"
+>
+	<h1 class="text-2xl font-semibold sm:text-3xl">Когнитивное интервью · MEAQ-30</h1>
+	{#if saver.stopped}
+		<p role="alert" class="rounded-xl border border-border p-4">{saver.status}</p>
 	{:else}
-		<p>
-			Интервьюер видит сохранённые ответы во время заполнения. Любой вопрос можно пропустить. Личные
-			подробности можно оставить при себе.
-		</p>
-		<label class="flex items-start gap-3 rounded-xl border p-4">
-			<input
-				type="checkbox"
-				class="mt-1"
-				checked={participant.consent}
-				disabled={disabled || appliedConsent}
-				onchange={(event) => {
-					participant.consent = event.currentTarget.checked;
-					if (participant.consent) appliedConsent = true;
-					save();
-				}}
-			/>
-			<span
-				>Интервьюер объяснил, как будут использованы данные. Я согласен или согласна участвовать.</span
-			>
-		</label>
-		{#if participant.consent}
-			<fieldset {disabled} class="grid gap-3 rounded-xl border p-4 sm:grid-cols-3">
-				<legend class="px-2 font-semibold">О вас (необязательно)</legend>
-				<label class="grid gap-1"
-					>Возраст
+		<fieldset
+			{disabled}
+			class="grid min-w-0 gap-3 rounded-xl border border-border p-3 sm:grid-cols-3"
+		>
+			<legend class="px-2 font-semibold">О вас (необязательно)</legend>
+			{#each [['age', 'Возраст'], ['gender', 'Пол'], ['education', 'Образование']] as [key, label] (key)}
+				<label class="grid min-w-0 gap-1">
+					{label}
 					<input
 						type="text"
-						inputmode="numeric"
-						maxlength="3"
-						value={participant.age}
+						inputmode={key === 'age' ? 'numeric' : 'text'}
+						maxlength={key === 'age' ? 3 : 120}
+						value={participant[key as 'age' | 'gender' | 'education']}
 						oninput={(event) => {
-							participant.age = event.currentTarget.value;
-							save();
+							const field = key as 'age' | 'gender' | 'education';
+							setField(field, event.currentTarget.value);
+							event.currentTarget.value = participant[field];
 						}}
-						class="w-full rounded-md"
+						class="w-full min-w-0 rounded-lg border border-border bg-background px-2.5 py-2 text-base text-foreground focus:border-primary focus:ring-2 focus:ring-primary/25"
 					/>
 				</label>
-				<label class="grid gap-1"
-					>Пол
-					<input
-						type="text"
-						maxlength="120"
-						value={participant.gender}
-						oninput={(event) => {
-							participant.gender = event.currentTarget.value;
-							save();
-						}}
-						class="w-full rounded-md"
-					/>
-				</label>
-				<label class="grid gap-1"
-					>Образование
-					<input
-						type="text"
-						maxlength="120"
-						value={participant.education}
-						oninput={(event) => {
-							participant.education = event.currentTarget.value;
-							save();
-						}}
-						class="w-full rounded-md"
-					/>
-				</label>
-			</fieldset>
-			<p class="font-medium">{instructions} Выберите один ответ в каждой строке.</p>
-			{#each [0, 10, 20] as offset (offset)}
-				<section class="space-y-4 rounded-xl border p-4">
-					<h2 class="text-xl font-semibold">Утверждения {offset + 1}–{offset + 10}</h2>
-					<dl
-						class="grid grid-cols-2 gap-2 rounded-lg bg-stone-100 p-3 text-sm text-stone-900 sm:grid-cols-3"
-						aria-label="Шкала ответов"
-					>
-						{#each scale as label, i (label)}
-							<div>
-								<dt class="inline font-bold">{i + 1}</dt>
-								<dd class="ml-1 inline">{label}</dd>
-							</div>
-						{/each}
-					</dl>
-					{#each items.slice(offset, offset + 10) as item, i (item)}
-						{@const number = offset + i + 1}
-						<fieldset {disabled} class="space-y-2 border-t pt-3">
-							<legend class="pt-2">{number}. {item}</legend>
-							<div class="flex flex-wrap gap-2">
-								{#each scale as label, n (label)}
-									<label
-										class="inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-2 has-checked:bg-stone-200 has-checked:text-stone-900"
-									>
-										<input
-											type="radio"
-											name={`item-${number}`}
-											value={n + 1}
-											aria-label={`${n + 1} — ${label}`}
-											checked={participant.answers[String(number)] === n + 1}
-											onchange={() => select(number, n + 1)}
-										/>
-										{n + 1}
-									</label>
-								{/each}
-								<button
-									type="button"
-									class="rounded-md px-2 py-2 underline"
-									onclick={() => select(number, null)}>Пропустить</button
-								>
-							</div>
-							{#if participant.answers[String(number)] === null}<p class="text-sm">
-									Пропущено
-								</p>{/if}
-						</fieldset>
-					{/each}
-				</section>
 			{/each}
-			<button
-				type="button"
-				class="rounded-lg bg-stone-900 px-4 py-3 text-white disabled:opacity-50"
-				{disabled}
-				onclick={() => save(true)}>Завершить и отправить</button
-			>
-		{/if}
-	{/if}
-	{#if !finished}
-		<aside class="sticky bottom-2 rounded-lg border bg-white p-3 text-stone-900 shadow-sm">
-			<p role="status">{saver.status || 'Ответы сохраняются автоматически при наличии связи.'}</p>
+		</fieldset>
+		{#if finished}<p class="text-sm text-muted-foreground">
+				Ответы этой анкеты сохранены ранее.
+			</p>{/if}
+		<p class="font-medium">{instructions} Выберите один ответ в каждой строке.</p>
+		{#each items as item, i (item)}
+			{@const number = i + 1}
+			<fieldset {disabled} class="min-w-0 space-y-2 border-b border-border pb-4">
+				<legend class="pt-1 text-[15px] sm:text-base">{number}. {item}</legend>
+				<div data-answer-row class="grid grid-cols-6 items-stretch gap-px sm:gap-1.5">
+					{#each scale as label, n (label)}
+						<label
+							class="flex min-h-14 min-w-0 cursor-pointer items-center justify-center rounded-md border border-border bg-card px-px py-1.5 text-center text-[11px] leading-[1.15] text-foreground has-checked:border-primary has-checked:bg-primary/15 has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-primary sm:px-1 sm:text-[13px]"
+						>
+							<input
+								type="radio"
+								name={`item-${number}`}
+								value={n + 1}
+								aria-label={`${n + 1} — ${label}`}
+								class="sr-only"
+								checked={participant.answers[String(number)] === n + 1}
+								onchange={() => select(number, n + 1)}
+							/>
+							<span class="min-w-0 [overflow-wrap:anywhere] hyphens-auto"
+								>{label
+									.replace('Совершенно', 'Совер\u00adшенно')
+									.replace('Полностью', 'Полно\u00adстью')}</span
+							>
+						</label>
+					{/each}
+				</div>
+			</fieldset>
+		{/each}
+		<div
+			aria-live="polite"
+			class="sticky bottom-1 z-10 rounded-md bg-background/95 text-sm text-muted-foreground"
+			class:p-2={!!saver.status}
+		>
+			{saver.status}
 			{#if saver.conflict}
 				<button type="button" class="mr-3 underline" onclick={() => saver.resolveConflict(false)}
 					>Показать сохранённую версию</button
 				>
 				{#if !saver.conflict.finishedAt}
 					<button type="button" class="underline" onclick={() => saver.resolveConflict(true)}
-						>Сохранить мою версию</button
+						>Оставить мою версию</button
 					>
 				{/if}
 			{/if}
-		</aside>
+		</div>
 	{/if}
 </section>
