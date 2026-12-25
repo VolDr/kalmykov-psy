@@ -3,6 +3,8 @@
 	import ButtonSvg from '#lib/components/ui/ButtonSvg.svelte';
 	import { cookieBannerDone } from '#lib/stores/cookieConsent.js';
 
+	let { inline = false }: { inline?: boolean } = $props();
+
 	const STORAGE_KEY = 'cookie_consent';
 
 	let visible = $state(false);
@@ -45,7 +47,9 @@
 		aria-label="Согласие на использование cookies"
 		aria-modal="false"
 		data-open={open ? 'true' : 'false'}
-		class="t-panel-slide fixed bottom-4 left-1/2 z-[300] w-[520px] max-w-[calc(100vw-1.5rem)] -translate-x-1/2"
+		class={inline
+			? 'relative mx-auto my-2 w-[520px] max-w-[calc(100vw-1.5rem)]'
+			: 't-panel-slide fixed bottom-4 left-1/2 z-[300] w-[520px] max-w-[calc(100vw-1.5rem)] -translate-x-1/2'}
 		style="--panel-translate-y: 80px;"
 	>
 		<svg

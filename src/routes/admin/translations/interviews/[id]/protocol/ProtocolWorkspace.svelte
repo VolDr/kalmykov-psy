@@ -10,7 +10,19 @@
 	let { data }: { data: PageData } = $props();
 	let protocol = $state(untrack(() => data.value));
 	let mounted = $state(false);
-	let alternativesReady = $state(false);
+	// An interviewer returning to recorded comparisons should not see those notes disappear.
+	let alternativesReady = $state(
+		untrack(
+			() =>
+				!!(
+					data.value.alternative7 ||
+					data.value.alternative13 ||
+					data.value.alternativeA ||
+					data.value.alternativeB ||
+					data.value.alternativePreference
+				)
+		)
+	);
 	const items = $derived(data.questionnaire.items);
 	let answers = $state(untrack(() => data.answers));
 	let answersStale = $state(false);
@@ -264,7 +276,7 @@
 			)}
 			<h2 class="text-xl font-semibold">Наблюдения и уточнения по пунктам</h2>
 			<p>Обязательные зонды: 7, 13 и 23.</p>
-			{#each items as item, i (item)}
+			{#each items as item, i (i + 1)}
 				{@const number = i + 1}
 				{@const key = String(number)}
 				{@const answer = answers[key]}
@@ -274,10 +286,7 @@
 					class="min-w-0 rounded-xl border border-border bg-card p-3 sm:p-4"
 					data-protocol-item={number}
 				>
-					<h3 class="font-semibold">
-						{number}. {item}
-						{mandatoryKey ? '· обязательный зонд' : ''}
-					</h3>
+					<h3 class="font-semibold">{number}. {item}</h3>
 					<p class="mt-1 text-sm text-muted-foreground" data-participant-answer>
 						Ответ участника:
 						<span class="font-medium text-foreground"
@@ -288,29 +297,50 @@
 									: `${answer} — ${data.questionnaire.scale[answer - 1]}`}</span
 						>
 					</p>
-					<div class="mt-3 space-y-3">
-						<div class="flex flex-wrap gap-x-3 gap-y-0.5" role="group" aria-label="Наблюдения">
-							{#each codes as [code, label] (code)}
-								<label
-									class="inline-flex min-h-7 cursor-pointer items-center gap-1.5 text-[13px] leading-tight whitespace-nowrap sm:text-sm"
-								>
-									<input
-										type="checkbox"
-										class="shrink-0"
-										checked={protocol.notes[key]?.codes.includes(code)}
-										onchange={(event) => toggleCode(key, code, event.currentTarget.checked)}
-									/>
-									{label}
-								</label>
-							{/each}
-						</div>
-						<div class="grid min-w-0 gap-4 lg:grid-cols-2">
-							{@render memo(
-								'При заполнении · слова и действия',
-								protocol.notes[key]?.during,
-								(value) => editNote(key, 'during', value)
-							)}
+					{#if data.issuedItemText[number] && typeof answer === 'number'}
+						<details class="mt-1 text-xs text-muted-foreground" data-issued-wording>
+							<summary class="w-fit cursor-pointer">Формулировка при выдаче ссылки</summary>
+							<p class="mt-1">
+								«{data.issuedItemText[number]}». Это исходный текст бланка, не запись того, что было
+								предъявлено при ответе.
+							</p>
+						</details>
+					{/if}
+					<div class="mt-4 divide-y divide-border border-t border-border">
+						<section class="grid min-w-0 gap-2 py-3 lg:grid-cols-[10rem_minmax(0,1fr)] lg:gap-4">
+							<h4 class="font-semibold">При заполнении</h4>
 							<div class="min-w-0 space-y-2">
+								<div class="flex flex-wrap gap-x-3 gap-y-0.5" role="group" aria-label="Наблюдения">
+									{#each codes as [code, label] (code)}
+										<label
+											class="inline-flex min-h-7 cursor-pointer items-center gap-1.5 text-[13px] leading-tight whitespace-nowrap sm:text-sm"
+										>
+											<input
+												type="checkbox"
+												class="shrink-0"
+												checked={protocol.notes[key]?.codes.includes(code)}
+												onchange={(event) => toggleCode(key, code, event.currentTarget.checked)}
+											/>
+											{label}
+										</label>
+									{/each}
+								</div>
+								{@render memo('Слова и действия', protocol.notes[key]?.during, (value) =>
+									editNote(key, 'during', value)
+								)}
+							</div>
+						</section>
+						<section class="grid min-w-0 gap-2 pt-3 lg:grid-cols-[10rem_minmax(0,1fr)] lg:gap-4">
+							<div>
+								<h4 class="font-semibold">После заполнения</h4>
+								{#if mandatoryKey}
+									<span
+										class="mt-1 inline-block rounded-md bg-muted px-2 py-0.5 text-xs font-medium"
+										data-mandatory-probe>Обязательный зонд</span
+									>
+								{/if}
+							</div>
+							<div class="min-w-0 space-y-3">
 								{#if mandatoryKey}
 									{@render memo(
 										'Самостоятельный пересказ исходного пункта',
@@ -318,48 +348,34 @@
 										(value) => (protocol.paraphrases[mandatoryKey] = value)
 									)}
 								{/if}
-								<p>{data.probes[i]}</p>
-								{@render memo(
-									'После заполнения · ответ на уточнение',
-									protocol.notes[key]?.after,
-									(value) => editNote(key, 'after', value)
+								<div class="space-y-1">
+									<p class="text-sm font-medium text-muted-foreground">Вопрос интервьюера</p>
+									<p data-item-probe>{data.probes[i]}</p>
+								</div>
+								{@render memo('Ответ на уточнение', protocol.notes[key]?.after, (value) =>
+									editNote(key, 'after', value)
 								)}
 							</div>
-						</div>
+						</section>
 					</div>
 				</article>
 			{/each}
-			<details class="rounded-xl border p-4">
-				<summary class="cursor-pointer font-semibold">Градации ответов и завершение</summary>
-				<p class="my-3 whitespace-pre-line">{data.wrapup}</p>
-				<div class="grid gap-3">
-					{@render memo(
-						'Конкретный пункт, выбранный и другой вариант, ход выбора',
-						protocol.scaleDiscussion,
-						(value) => (protocol.scaleDiscussion = value)
-					)}
-					{@render memo(
-						'Немного согласен / Скорее согласен',
-						protocol.adjacentPositive,
-						(value) => (protocol.adjacentPositive = value)
-					)}
-					{@render memo(
-						'Немного не согласен / Скорее не согласен',
-						protocol.adjacentNegative,
-						(value) => (protocol.adjacentNegative = value)
-					)}
-					{@render memo(
-						'Крайние градации и трудности выбора',
-						protocol.extremes,
-						(value) => (protocol.extremes = value)
-					)}
-					{@render memo(
-						'Заключительные замечания',
-						protocol.closing,
-						(value) => (protocol.closing = value)
-					)}
-				</div>
-			</details>
+			<section class="space-y-3 rounded-xl border border-border p-3 sm:p-4">
+				<h2 class="text-xl font-semibold">Градации ответов</h2>
+				<p>{data.closing.intro}</p>
+				{#each ['scaleDiscussion', 'adjacentPositive', 'adjacentNegative', 'extremes'] as const as field (field)}
+					<div class="space-y-2 border-t border-border pt-3" data-scale-prompt={field}>
+						<p>{data.closing[field]}</p>
+						{@render memo(
+							field === 'scaleDiscussion'
+								? 'Пункт, выбранный и другой вариант, ход выбора'
+								: 'Ответ участника',
+							protocol[field],
+							(value) => (protocol[field] = value)
+						)}
+					</div>
+				{/each}
+			</section>
 			<section class="space-y-3 rounded-xl border p-4">
 				<h2 class="text-xl font-semibold">Сравнение формулировок</h2>
 				<label class="flex items-center gap-2"
@@ -367,14 +383,19 @@
 					Исходные формулировки уже пересказаны, шкала обсуждена</label
 				>
 				{#if alternativesReady}
-					<p>Как вы понимаете эту фразу? Изменились ли смысл или ваш ответ?</p>
-					<p>№7. {data.alternatives[7]}</p>
+					<p>
+						Предъявляйте альтернативы по одной и записывайте реакцию отдельно. Исходные ответы
+						участника остаются без изменений.
+					</p>
+					<p data-alternative="7">№7. {data.alternatives[7]}</p>
+					<p>{data.closing.alternatives}</p>
 					{@render memo(
 						'Реакция на альтернативу №7',
 						protocol.alternative7,
 						(value) => (protocol.alternative7 = value)
 					)}
-					<p>№13. {data.alternatives[13]}</p>
+					<p data-alternative="13">№13. {data.alternatives[13]}</p>
+					<p>{data.closing.alternatives}</p>
 					{@render memo(
 						'Реакция на альтернативу №13',
 						protocol.alternative13,
@@ -383,7 +404,8 @@
 					<h3 class="font-semibold">№23 · {data.order.join(' → ')}. Предъявляйте по одному.</h3>
 					{#each data.order as letter (letter)}
 						{@const field = letter === 'А' ? 'alternativeA' : 'alternativeB'}
-						<p>{letter}. «{data.alternatives[letter]}»</p>
+						<p data-alternative={letter}>{letter}. «{data.alternatives[letter]}»</p>
+						<p>{data.closing.alternatives}</p>
 						{@render memo(
 							`Реакция на вариант ${letter}`,
 							protocol[field],
@@ -391,15 +413,27 @@
 						)}
 					{/each}
 					{@render memo(
-						'Что понятнее и почему? Есть ли смысловые различия?',
+						data.closing.preference,
 						protocol.alternativePreference,
 						(value) => (protocol.alternativePreference = value)
 					)}
 				{/if}
 			</section>
+			<section class="space-y-3 rounded-xl border border-border p-3 sm:p-4">
+				<h2 class="text-xl font-semibold">Завершение</h2>
+				{#each data.closing.closing as prompt (prompt)}<p data-closing-prompt>{prompt}</p>{/each}
+				{@render memo(
+					'Заключительные замечания',
+					protocol.closing,
+					(value) => (protocol.closing = value)
+				)}
+				<p>{data.closing.farewell}</p>
+			</section>
 		</fieldset>
 		<aside
-			class="sticky bottom-2 rounded-lg border border-border bg-card p-3 text-foreground shadow-sm"
+			class="rounded-lg border border-border bg-card p-3 text-foreground shadow-sm"
+			class:sticky={!!saver.participantFeedback || !!saver.conflict || answersStale}
+			class:bottom-2={!!saver.participantFeedback || !!saver.conflict || answersStale}
 		>
 			<p role="status">{saver.status || 'Заметки сохраняются автоматически при наличии связи.'}</p>
 			{#if answersStale}<p role="status" class="mt-1 text-sm text-muted-foreground">

@@ -182,7 +182,7 @@
 {/if}
 <Toaster position="top-right" />
 {#if !isUsefulRoute && !isPlayRoute && !isTranslateRoute && !isMeetRoute && !isWebinarRoute}
-	<CookieBanner />
+	<CookieBanner inline={isInterviewRoute && isAdminRoute && data.pathname?.endsWith('/protocol')} />
 {/if}
 
 <main use:action class={isLoginRoute ? 'overflow-hidden' : ''}>
