@@ -25,7 +25,7 @@
 	});
 	let answers = $state(initialState.answers);
 	let currentStep = $state(Math.min(initialState.currentStep, mzq15Questions.length - 1));
-	let showResults = $state(
+	let showResults = $state<boolean>(
 		initialState.showResults && scoreMzq15(initialState.answers) !== null
 	);
 	let resultSection = $state<HTMLElement>();

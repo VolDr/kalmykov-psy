@@ -41,7 +41,7 @@ export async function GET() {
 		)
 		.join('')}
 	<url>
-		<loc>${baseUrl}/info</loc>
+		<loc>${baseUrl}/burnout</loc>
 	</url>
 	<url>
 		<loc>${baseUrl}/for-doctors</loc>

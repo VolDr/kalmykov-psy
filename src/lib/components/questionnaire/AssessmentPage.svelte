@@ -33,10 +33,10 @@
 		const url = page.data.canonicalUrl ?? `${siteUrl}${page.url.pathname}`;
 		const author = {
 			'@type': 'Person',
-			'@id': `${siteUrl}/info#person`,
+			'@id': `${siteUrl}/#person`,
 			name: 'Андрей Калмыков',
 			jobTitle: 'Психолог-консультант',
-			url: `${siteUrl}/info`
+			url: `${siteUrl}/`
 		};
 		return JSON.stringify([
 			{

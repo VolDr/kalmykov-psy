@@ -1,7 +1,7 @@
-export const navigationLinks = [
+export const navigationLinks: { label: string; link: string; external?: boolean }[] = [
 	{
 		label: 'Терапия выгорания',
-		link: '/'
+		link: '/burnout'
 	},
 	{
 		label: 'Процесс консультирования',
@@ -27,12 +27,12 @@ export const navigationLinks = [
 ];
 
 export const anchorLinks = [
-	{ label: 'запросы', link: '/#requests' },
-	{ label: 'причины', link: '/#reasons' },
-	{ label: 'подход', link: '/#approach' },
-	{ label: 'обо мне', link: '/#about' },
-	{ label: 'стоимость', link: '/#pricing' },
-	{ label: 'вопрос-ответ', link: '/#faq' }
+	{ label: 'запросы', link: '/burnout#requests' },
+	{ label: 'причины', link: '/burnout#reasons' },
+	{ label: 'подход', link: '/burnout#approach' },
+	{ label: 'обо мне', link: '/burnout#about' },
+	{ label: 'стоимость', link: '/burnout#pricing' },
+	{ label: 'вопрос-ответ', link: '/burnout#faq' }
 ];
 
 export const socialLinks = [

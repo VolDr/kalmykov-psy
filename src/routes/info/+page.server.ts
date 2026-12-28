@@ -1,4 +1,6 @@
+import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { getPricing } from '#lib/server/pricing.server.js';
 
-export const load: PageServerLoad = async () => ({ prices: await getPricing() });
+export const load: PageServerLoad = ({ url }) => {
+	redirect(301, `/${url.search}`);
+};

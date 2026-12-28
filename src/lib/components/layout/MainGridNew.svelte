@@ -138,7 +138,6 @@
 </script>
 
 <svelte:head>
-	<title>Консультации для выгорающих профессионалов | Андрей Калмыков</title>
 	<link rel="preload" href="/main.webp" as="image" fetchpriority="high" />
 </svelte:head>
 

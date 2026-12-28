@@ -43,7 +43,7 @@
 		data.pathname &&
 			/^\/[a-zA-Z0-9]+$/.test(data.pathname) &&
 			!data.pathname.match(
-				/^\/(articles|questionnaires|online-therapy|sos|boom|login|logout|lma|info)$/
+				/^\/(articles|questionnaires|online-therapy|sos|boom|login|logout|lma|burnout)$/
 			)
 	);
 

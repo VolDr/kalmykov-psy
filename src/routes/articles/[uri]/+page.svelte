@@ -25,7 +25,7 @@
 	};
 
 	const htmlContent = $derived(marked(article.content.markdown, { renderer }));
-	const siteUrl = import.meta.env.VITE_URL || 'https://kalmykov-psy.ru';
+	const siteUrl = (import.meta.env.VITE_URL || 'https://kalmykov-psy.ru').replace(/\/+$/, '');
 	const url = $derived(`${siteUrl}/articles/${article.uri}`);
 	const image = `${siteUrl}/header.webp`;
 	const title = $derived(article.seoTitle);
@@ -51,16 +51,16 @@
 			about: article.category,
 			author: {
 				'@type': 'Person',
-				'@id': `${siteUrl}/info#person`,
+				'@id': `${siteUrl}/#person`,
 				name: 'Андрей Калмыков',
 				jobTitle: 'Психолог-консультант',
-				url: `${siteUrl}/info`
+				url: `${siteUrl}/`
 			},
 			publisher: {
 				'@type': 'Person',
-				'@id': `${siteUrl}/info#person`,
+				'@id': `${siteUrl}/#person`,
 				name: 'Андрей Калмыков',
-				url: `${siteUrl}/info`
+				url: `${siteUrl}/`
 			},
 			mainEntityOfPage: {
 				'@type': 'WebPage',
@@ -170,7 +170,7 @@
 					class="mb-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[14px] font-medium text-foreground/55"
 				>
 					<span class="font-semibold text-primary">{article.category}</span>
-					<a href="/info" class="font-semibold text-navy no-underline hover:text-primary">
+					<a href="/" class="font-semibold text-navy no-underline hover:text-primary">
 						Андрей Калмыков, психолог
 					</a>
 					<span class="inline-flex items-center gap-1.5">

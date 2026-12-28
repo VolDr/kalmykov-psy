@@ -26,7 +26,7 @@
 	});
 	let answers = $state(initialState.answers);
 	let currentStep = $state(Math.min(initialState.currentStep, rfq8Questions.length - 1));
-	let showResults = $state(initialState.showResults && scoreRfq8(initialState.answers) !== null);
+	let showResults = $state<boolean>(initialState.showResults && scoreRfq8(initialState.answers) !== null);
 	let resultSection = $state<HTMLElement>();
 	const currentQuestion = $derived(rfq8Questions[currentStep]);
 	const canGoNext = $derived(

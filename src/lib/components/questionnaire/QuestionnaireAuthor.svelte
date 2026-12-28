@@ -23,7 +23,7 @@
 		<div>
 			<p class="text-[13px] font-medium text-foreground/55">Об авторе</p>
 			<h2 id="questionnaire-author" class="text-[20px] leading-tight font-extrabold text-navy">
-				<a href="/info" class="transition-colors hover:text-primary">Андрей Калмыков</a>
+				<a href="/" class="transition-colors hover:text-primary">Андрей Калмыков</a>
 			</h2>
 			<p class="text-[14px] text-foreground/70">психолог-консультант</p>
 		</div>
@@ -37,7 +37,7 @@
 		</p>
 		<p>
 			<a
-				href="/info"
+				href="/"
 				class="font-semibold text-navy underline decoration-primary decoration-2 underline-offset-2 transition-colors hover:text-primary"
 				>Подробнее обо мне и документы об образовании →</a
 			>

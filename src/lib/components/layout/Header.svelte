@@ -19,7 +19,7 @@
 	let headerElement: HTMLDivElement | null = null;
 	let activeAnchor = $state('');
 	$effect(() => {
-		if (page.url.pathname !== '/') {
+		if (page.url.pathname !== '/burnout') {
 			activeAnchor = '';
 			return;
 		}
@@ -38,7 +38,7 @@
 		);
 
 		anchorLinks.forEach((anchor) => {
-			const id = anchor.link.replace('/#', '');
+			const id = anchor.link.split('#')[1];
 			const element = document.getElementById(id);
 			if (element) observer.observe(element);
 		});
@@ -170,7 +170,7 @@
 	</div>
 
 	<!-- строка ЯКОРЕЙ: без фона, висит под основной строкой -->
-	{#if page.url.pathname === '/'}
+	{#if page.url.pathname === '/burnout'}
 		<div class="w-full">
 			<div
 				class="mx-auto flex w-full max-w-full justify-end px-5 pt-2 md:max-w-[760px] lg:max-w-[1600px] xl:px-0"
@@ -179,7 +179,7 @@
 					class="m-0 flex list-none items-center gap-7 rounded-sm bg-background/90 px-2 py-1 backdrop-blur-sm"
 				>
 					{#each anchorLinks as anchor}
-						{@const isActive = activeAnchor === anchor.link.replace('/#', '')}
+						{@const isActive = activeAnchor === anchor.link.split('#')[1]}
 						<li>
 							<a
 								href={anchor.link}
@@ -289,10 +289,10 @@
 						{link.label}
 					</a>
 
-					{#if link.link === '/' && page.url.pathname === '/'}
+					{#if link.link === '/burnout' && page.url.pathname === '/burnout'}
 						<ul class="mt-1 mb-2 ml-4 flex list-none flex-col border-l border-border pl-5">
 							{#each anchorLinks as anchor}
-								{@const isActive = activeAnchor === anchor.link.replace('/#', '')}
+								{@const isActive = activeAnchor === anchor.link.split('#')[1]}
 								<li>
 									<a
 										href={anchor.link}
