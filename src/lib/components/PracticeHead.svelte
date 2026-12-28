@@ -25,5 +25,7 @@
 	<meta name="twitter:description" content={meta.description} />
 	<meta name="twitter:image" content={image} />
 	{@html `<script type="application/ld+json">${practiceJsonLd(kind, url, prices)}</script>`}
-	{@html `<script type="application/ld+json">${sessionFaqJsonLd()}</script>`}
+	{#if kind === 'home' || kind === 'burnout'}
+		{@html `<script type="application/ld+json">${sessionFaqJsonLd()}</script>`}
+	{/if}
 </svelte:head>

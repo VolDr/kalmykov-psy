@@ -18,7 +18,7 @@
 	import {
 		socialLinks,
 		footerInfo,
-		navigationLinks,
+		footerLinks,
 		telegramChannel
 	} from '#lib/data/navigation.js';
 
@@ -184,7 +184,7 @@
 			<nav aria-label="Навигация в подвале">
 				<p class="mb-4 text-xs font-bold tracking-widest text-white/35 uppercase">Разделы</p>
 				<ul class="flex flex-col gap-2.5">
-					{#each navigationLinks as link}
+					{#each footerLinks as link}
 						<li>
 							<a
 								href={link.link}

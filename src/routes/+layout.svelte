@@ -1,5 +1,7 @@
 <script lang="ts">
 	import '../app.css';
+	import { recordEntry } from '#lib/aiTraffic.js';
+	import { reachGoal } from '#lib/metrika.js';
 	import Header from '#lib/components/layout/Header.svelte';
 	import Affix from '#lib/components/ui/Affix.svelte';
 	import Footer from '#lib/components/layout/Footer.svelte';
@@ -43,7 +45,7 @@
 		data.pathname &&
 			/^\/[a-zA-Z0-9]+$/.test(data.pathname) &&
 			!data.pathname.match(
-				/^\/(articles|questionnaires|online-therapy|sos|boom|login|logout|lma|burnout)$/
+				/^\/(articles|questionnaires|online-therapy|sos|boom|login|logout|lma|burnout|procrastination)$/
 			)
 	);
 
@@ -60,7 +62,11 @@
 		};
 	});
 
-	afterNavigate(({ shallow, type }) => {
+	afterNavigate(({ shallow, type, from, to }) => {
+		if (to && !shallow) {
+			recordEntry(to.url, from ? '' : document.referrer);
+			if (to.url.pathname === '/booking') reachGoal('booking_page_open');
+		}
 		if (shallow && type === 'goto') return;
 
 		if (
@@ -172,7 +178,7 @@
 	<Header initialMenuColor="black" compactUntilXl />
 {:else if !isAdminRoute && !isCodeRoute && !isLoginRoute && !burnoutQuestionnaireRoute && !isUsefulRoute && !isAdRoute && !isPaymentResult && !isTranslateRoute && !isWebinarRoute}
 	{#if page.url.pathname !== '/test-landing'}
-		<Header initialMenuColor="white" />
+		<Header initialMenuColor="white" compactUntilXl />
 	{/if}
 
 	<Affix />

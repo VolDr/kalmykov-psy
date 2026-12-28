@@ -44,6 +44,12 @@ export async function GET() {
 		<loc>${baseUrl}/burnout</loc>
 	</url>
 	<url>
+		<loc>${baseUrl}/psychologist-for-it</loc>
+	</url>
+	<url>
+		<loc>${baseUrl}/procrastination</loc>
+	</url>
+	<url>
 		<loc>${baseUrl}/for-doctors</loc>
 	</url>
 	<url>

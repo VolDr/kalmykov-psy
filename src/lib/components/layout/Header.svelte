@@ -131,7 +131,7 @@
 		)}
 	>
 		<div
-			class="mx-auto flex w-full max-w-full items-center justify-between gap-8 px-5 py-3 md:max-w-[760px] lg:max-w-[1600px] xl:px-0"
+			class="mx-auto flex w-full max-w-full items-center justify-between gap-8 px-5 py-3 md:max-w-[760px] lg:max-w-[1600px]"
 		>
 			<!-- логотип -->
 			<a href="/" class="hide flex shrink-0 items-center gap-3 no-underline select-none">
@@ -173,7 +173,7 @@
 	{#if page.url.pathname === '/burnout'}
 		<div class="w-full">
 			<div
-				class="mx-auto flex w-full max-w-full justify-end px-5 pt-2 md:max-w-[760px] lg:max-w-[1600px] xl:px-0"
+				class="mx-auto flex w-full max-w-full justify-end px-5 pt-2 md:max-w-[760px] lg:max-w-[1600px]"
 			>
 				<ul
 					class="m-0 flex list-none items-center gap-7 rounded-sm bg-background/90 px-2 py-1 backdrop-blur-sm"

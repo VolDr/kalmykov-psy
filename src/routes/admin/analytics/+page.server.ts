@@ -1,8 +1,27 @@
-import { desc, sql, count } from 'drizzle-orm';
+import { requireAuth } from '#lib/server/protected.js';
+import { aiReport, stages } from '#lib/server/aiReport.js';
+import type { PageServerLoad } from './$types';
+import { desc, sql, count, inArray, and } from 'drizzle-orm';
 import { analyticsEvents } from '../../../db/schema';
 import { db } from '../../..';
 
-export async function load() {
+export const load: PageServerLoad = async (event) => {
+	requireAuth(event);
+	const rows = await db
+		.select({
+			goal: analyticsEvents.goal,
+			page: analyticsEvents.page,
+			visit: sql<string | null>`${analyticsEvents.params}->>'aiVisit'`,
+			source: sql<string | null>`${analyticsEvents.params}->>'source'`
+		})
+		.from(analyticsEvents)
+		.where(
+			and(
+				inArray(analyticsEvents.goal, [...stages]),
+				sql`${analyticsEvents.createdAt} >= now() - interval '30 days'`,
+				sql`${analyticsEvents.params}->>'aiVisit' is not null`
+			)
+		);
 	const topGoals = await db
 		.select({
 			goal: analyticsEvents.goal,
@@ -29,5 +48,5 @@ export async function load() {
     order by 1
   `);
 
-	return { topGoals, recent, byDay: byDay.rows };
-}
+	return { topGoals, recent, byDay: byDay.rows, ai: aiReport(rows) };
+};

@@ -2,12 +2,16 @@
 	import ButtonSvg from '#lib/components/ui/ButtonSvg.svelte';
 	import { reachGoal } from '#lib/metrika.js';
 
+	import { invitations } from '#lib/data/questionnaireInvitations.js';
+	import type { QuestionnaireMethodologyKey } from '#lib/data/questionnaireMethodology.js';
+
 	type Props = {
 		/** Ключ опросника — уходит параметром в цели Метрики. */
-		questionnaire: string;
+		questionnaire: QuestionnaireMethodologyKey;
 	};
 
 	let { questionnaire }: Props = $props();
+	const invitation = $derived(invitations[questionnaire]);
 </script>
 
 <section class="mt-10 rounded-[22px] bg-card p-6 sm:p-8" aria-labelledby="questionnaire-author">
@@ -47,16 +51,18 @@
 	<div class="mt-7 border-t border-border pt-6">
 		<h3 class="font-caveat text-[28px] font-bold text-navy md:text-[32px]">Обсудить результат</h3>
 		<p class="mt-2 text-[15px] leading-relaxed text-foreground/80">
-			Хотите понять, что стоит за этими баллами и что с ними делать? Обсудим на встрече-знакомстве:
-			20–25 минут, бесплатно и ни к чему не обязывает.
+			{invitation.text}
 		</p>
-		{#if ['bat4', 'bat12', 'bat23'].includes(questionnaire)}
+		<p class="mt-2 text-[15px] leading-relaxed text-foreground/80">
+			Встреча-знакомство длится 20–25 минут. Это бесплатно. Делиться баллами необязательно.
+		</p>
+		{#if invitation.href}
 			<a
-				href="/burnout"
+				href={invitation.href}
 				onclick={() => reachGoal('questionnaire_service_click', { questionnaire })}
 				class="mt-2 inline-flex min-h-11 items-center font-semibold text-navy underline decoration-primary decoration-2 underline-offset-2 transition-colors hover:text-primary"
 			>
-				Как я работаю с выгоранием →
+				{invitation.label} →
 			</a>
 		{/if}
 		<div class="mt-6 flex flex-col items-center">

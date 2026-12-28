@@ -5,10 +5,17 @@ import { navigationLinks, anchorLinks } from './navigation.js';
 const home = 'https://kalmykov-psy.ru/';
 
 describe('practice pages', () => {
-	it.each(['home', 'burnout'] as const)(
+	it.each(['home', 'burnout', 'it', 'procrastination'] as const)(
 		'links %s to the same person and current prices',
 		(kind) => {
-			const url = kind === 'home' ? home : home + 'burnout';
+			const url =
+				home +
+				{
+					home: '',
+					burnout: 'burnout',
+					it: 'psychologist-for-it',
+					procrastination: 'procrastination'
+				}[kind];
 			const graph = JSON.parse(practiceJsonLd(kind, url, { single: 4750, package: 15600 }))[
 				'@graph'
 			];

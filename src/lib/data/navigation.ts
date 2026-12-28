@@ -57,3 +57,9 @@ export const telegramChannel = {
 	text: 'Мой тг-канал со всяким полезным —',
 	link: 'https://t.me/kalmykov_psy'
 };
+
+export const footerLinks = [
+	...navigationLinks,
+	{ link: '/psychologist-for-it', label: 'Психолог для IT-специалистов' },
+	{ link: '/procrastination', label: 'Прокрастинация' }
+];
