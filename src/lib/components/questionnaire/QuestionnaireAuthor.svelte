@@ -50,6 +50,15 @@
 			Хотите понять, что стоит за этими баллами и что с ними делать? Обсудим на встрече-знакомстве:
 			20–25 минут, бесплатно и ни к чему не обязывает.
 		</p>
+		{#if ['bat4', 'bat12', 'bat23'].includes(questionnaire)}
+			<a
+				href="/burnout"
+				onclick={() => reachGoal('questionnaire_service_click', { questionnaire })}
+				class="mt-2 inline-flex min-h-11 items-center font-semibold text-navy underline decoration-primary decoration-2 underline-offset-2 transition-colors hover:text-primary"
+			>
+				Как я работаю с выгоранием →
+			</a>
+		{/if}
 		<div class="mt-6 flex flex-col items-center">
 			<ButtonSvg
 				href="/booking?acquaintance"
