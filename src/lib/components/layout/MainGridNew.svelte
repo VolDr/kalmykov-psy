@@ -2,7 +2,9 @@
 	import HeroBackground from '#lib/components/HeroBackground.svelte';
 	import PackagePrice from '#lib/components/PackagePrice.svelte';
 	import { formatRubles, type ServicePrices } from '#lib/pricing.js';
-	let { prices }: { prices: ServicePrices } = $props();
+	import type { consultations } from '#lib/data/consultations.js';
+	type Topic = (typeof consultations)[keyof typeof consultations];
+	let { prices, topic }: { prices: ServicePrices; topic?: Topic } = $props();
 	import Reveal from '#lib/components/Reveal.svelte';
 	import AccordionItem from '#lib/components/AccordionItem.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -23,6 +25,11 @@
 	let openWhy = $state<Record<number, boolean>>({});
 	let isIntroModalOpen = $state(false);
 
+	function book(goal: 'pricing_single_click' | 'pricing_package_click') {
+		reachGoal(goal);
+		if (topic) reachGoal('service_booking_click');
+	}
+
 	onMount(() => initScrollGoals());
 	let modalOpenedAt = $state<number | null>(null);
 
@@ -35,6 +42,32 @@
 		reachGoal('modal_closed_without_action', { source, time_spent: timeSpent });
 		isIntroModalOpen = false;
 	}
+	const cards = [
+		{
+			n: '01',
+			photo: '/you_1.webp',
+			photoMobile: '/you_1_m.webp',
+			photoMobile1x: '/you_1_m_1x.webp',
+			title: 'рабочий день не заканчивается',
+			body: 'Открываете рабочий чат в 23:00 просто проверить.<br> Просыпаетесь в воскресенье с тревогой, что что-то упустили.<br> Берёте ноутбук на отдых «на всякий случай».'
+		},
+		{
+			n: '02',
+			photo: '/you_2.webp',
+			photoMobile: '/you_2_m.webp',
+			photoMobile1x: '/you_2_m_1x.webp',
+			title: 'отпуск не помогает',
+			body: 'Пробовали взять отпуск, но лучше не стало.<br> Пробовали работать меньше и весь отдых провели с чувством вины.<br> Читали про work-life balance. Звучит правильно, но что делать с этим на практике, так и непонятно.'
+		},
+		{
+			n: '03',
+			photo: '/you_3.webp',
+			photoMobile: '/you_3_m.webp',
+			photoMobile1x: '/you_3_m_1x.webp',
+			title: 'баланс кажется недостижимым',
+			body: 'Сил хватает только на работу и быт.<br> На остальное — нет.'
+		}
+	];
 	const problems = [
 		{
 			icon: 'icon-[lucide--zap]',
@@ -159,23 +192,31 @@
 		<!-- левая колонка: текст -->
 		<div class="flex flex-col">
 			<Reveal width="full">
+				{#if topic}
+					<p class="mb-4 text-base font-semibold text-foreground/70">{topic.heading}</p>
+				{/if}
 				<h1
 					class="mb-5 font-caveat text-[34px] leading-[1.18] font-bold text-navy md:min-w-[530px] lg:text-[40px]"
 				>
-					Живёте в режиме<br />
+					{topic?.headline[0] ?? 'Живёте в режиме'}<br />
 					<TextSvg
 						textSize="45px"
 						variant="3"
 						width="450px"
 						mobileWidth="350px"
-						mobileTextSize="text-[34px]">«дотянуть до пятницы»</TextSvg
-					><br />но выходные уже <br />не восстанавливают?
+						mobileTextSize="34px">{topic?.headline[1] ?? '«дотянуть до пятницы»'}</TextSvg
+					><br />{topic?.headline[2] ?? 'но выходные уже'} <br />{topic?.headline[3] ??
+						'не восстанавливают?'}
 				</h1>
 			</Reveal>
 			<Reveal width="full">
 				<p class="mb-5 text-[16px] leading-relaxed text-foreground/80 lg:text-[18px]">
-					Разберитесь, что происходит — и начните это менять. С доказательным подходом, без
-					бесконечного копания в детстве и размытых советов.
+					{#if topic}
+						{topic.intro}
+					{:else}
+						Разберитесь, что происходит — и начните это менять. С доказательным подходом, без
+						бесконечного копания в детстве и размытых советов.
+					{/if}
 				</p>
 			</Reveal>
 			<Reveal width="full">
@@ -189,7 +230,9 @@
 						aria-hidden="true"
 					/>
 					<!-- <img src="/arrow_3.webp" class=" absolute mt-1 h-10 w-10 right-[0px] top-[40px] -rotate-[40deg] lg:h-12 lg:w-12  shrink-0 lg:-rotate-[20deg] lg:right-[180px] lg:-bottom-[73px]" alt="" aria-hidden="true" /> -->
-					<p class="mt-[10px]">Верните себе энергию, не застревая в терапии на годы.</p>
+					<p class="mt-[10px]">
+						{topic?.note ?? 'Верните себе энергию, не застревая в терапии на годы.'}
+					</p>
 				</div>
 			</Reveal>
 			<Reveal width="full">
@@ -312,13 +355,18 @@
 			</div>
 		</Reveal>
 		<div class="mb-9 max-w-[960px] text-[16px] text-foreground/60 lg:text-[18px]">
-			Вы работаете в IT, маркетинге или управлении — и привыкли быть тем, на кого всегда можно
-			положиться.
+			{#if topic}
+				{topic.lead}
+			{:else}
+				Вы работаете в IT, маркетинге или управлении — и привыкли быть тем, на кого всегда можно
+				положиться.
+			{/if}
 		</div>
 		<div
 			class="grid grid-cols-1 divide-y divide-border lg:grid-cols-3 lg:gap-x-8 lg:gap-y-0 lg:divide-y-0"
 		>
-			{#each [{ n: '01', photo: '/you_1.webp', photoMobile: '/you_1_m.webp', photoMobile1x: '/you_1_m_1x.webp', title: 'рабочий день не заканчивается', body: 'Открываете рабочий чат в 23:00 просто проверить.<br> Просыпаетесь в воскресенье с тревогой, что что-то упустили.<br> Берёте ноутбук на отдых «на всякий случай».' }, { n: '02', photo: '/you_2.webp', photoMobile: '/you_2_m.webp', photoMobile1x: '/you_2_m_1x.webp', title: 'отпуск не помогает', body: 'Пробовали взять отпуск, но лучше не стало.<br> Пробовали работать меньше и весь отдых провели с чувством вины.<br> Читали про work-life balance. Звучит правильно, но что делать с этим на практике, так и непонятно.' }, { n: '03', photo: '/you_3.webp', photoMobile: '/you_3_m.webp', photoMobile1x: '/you_3_m_1x.webp', title: 'баланс кажется недостижимым', body: 'Сил хватает только на работу и быт.<br> На остальное — нет.' }] as card}
+			{#each cards as card, i}
+				{@const situation = topic?.situations[i]}
 				<Reveal width="full">
 					<div
 						class="flex flex-col gap-4 py-8 first:pt-0 md:min-h-[360px] md:flex-row md:items-start md:gap-6 md:py-0"
@@ -330,7 +378,7 @@
 								sizes="(max-width: 460px) 100vw, 460px"
 							/>
 							<img
-								alt={card.title}
+								alt={situation?.[0] ?? card.title}
 								src={card.photo}
 								class="h-[185px] w-[385px] max-w-full rounded-2xl object-cover md:h-[250px] md:w-[175px] md:shrink-0"
 							/>
@@ -340,10 +388,10 @@
 								{card.n}
 							</div>
 							<h3 class="mb-3 text-[18px] leading-snug font-extrabold text-navy lg:text-[20px]">
-								{card.title}
+								{situation?.[0] ?? card.title}
 							</h3>
 							<p class="text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
-								{@html card.body}
+								{#if situation}{situation[1]}{:else}{@html card.body}{/if}
 							</p>
 						</div>
 					</div>
@@ -445,7 +493,7 @@
 					</svg>
 				</div>
 			</div>
-			{#each problems as cat, i}
+			{#each topic?.problems ?? problems as cat, i}
 				<Reveal width="full">
 					<div class="h-full px-0 sm:px-6 lg:px-7">
 						<!-- рукописный номер + жёлтая чёрточка -->
@@ -488,8 +536,12 @@
 
 		<Reveal width="full">
 			<p class="mx-auto mt-6 text-center text-[16px] text-foreground/60 lg:text-[18px]">
-				Дело не в силе воли и не в усталости. У этого состояния есть причины, и с ними можно
-				работать.
+				{#if topic}
+					{topic.bridge}
+				{:else}
+					Дело не в силе воли и не в усталости. У этого состояния есть причины, и с ними можно
+					работать.
+				{/if}
 			</p>
 		</Reveal>
 	</div>
@@ -498,194 +550,211 @@
 <section class="bg-background py-10 md:py-0 md:pt-24" id="reasons">
 	<div class="mx-auto px-5 md:max-w-[760px] lg:max-w-[1600px] xl:px-0">
 		<!-- центрированный рукописный заголовок с маркером -->
-		<Reveal width="full">
-			<h2
-				class="mx-auto mb-14 max-w-[920px] text-center font-caveat text-[28px] leading-[1.15] font-bold text-navy lg:text-[34px]"
-			>
-				Почему отпуск, тайм-менеджмент<br class="hidden md:block" />
-				и<TextSvg
-					textSize="34px"
-					mobileTextSize="28px"
-					variant="3"
-					width="380px"
-					height="50px"
-					mobileWidth="300px"
-					mobileHeight="60px">«просто взять себя в руки»</TextSvg
-				>не работают
-			</h2>
-		</Reveal>
+		{#if topic}
+			<Reveal width="full">
+				<h2
+					class="mx-auto mb-10 max-w-[820px] text-center font-caveat text-[32px] leading-tight font-bold text-navy lg:text-[42px]"
+				>
+					{topic.example}
+				</h2>
+				<p
+					class="mx-auto max-w-[800px] text-[16px] leading-relaxed text-foreground/80 lg:text-[19px]"
+				>
+					{topic.paragraphs[0]}
+				</p>
+			</Reveal>
+		{:else}
+			<Reveal width="full">
+				<h2
+					class="mx-auto mb-14 max-w-[920px] text-center font-caveat text-[28px] leading-[1.15] font-bold text-navy lg:text-[34px]"
+				>
+					Почему отпуск, тайм-менеджмент<br class="hidden md:block" />
+					и<TextSvg
+						textSize="34px"
+						mobileTextSize="28px"
+						variant="3"
+						width="380px"
+						height="50px"
+						mobileWidth="300px"
+						mobileHeight="60px">«просто взять себя в руки»</TextSvg
+					>не работают
+				</h2>
+			</Reveal>
 
-		<!-- три «почему» с иконками -->
-		<div class="grid grid-cols-1 gap-10 md:grid-cols-3 md:gap-12">
-			<Reveal width="full">
-				<div>
-					<img src="/vacation.webp" alt="" class="mb-4 h-10 w-10" aria-hidden="true" />
-					<h3 class="mb-4 text-[18px] leading-snug font-extrabold text-navy lg:text-[20px]">
-						почему отпуск не помогает
-					</h3>
-					<p class="mb-3 text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
-						Исследования дают однозначный ответ: отпуск умеренно улучшает самочувствие — снижает
-						стресс, улучшает настроение, снимает усталость.
-					</p>
-					{#if openWhy[0]}
-						<div transition:slide={{ duration: 250 }}>
-							<p class="mb-3 text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
-								Но эффект невелик, и в большинстве продольных исследований он <strong
-									class="font-semibold">полностью гаснет в течение одной-двух недель</strong
-								> после возвращения на работу.
-							</p>
-							<p class="mb-3 text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
-								Причём — и это особенно интересно — <strong
-									>продолжительность отпуска почти ничего не меняет</strong
-								>. Более длинный отпуск не даёт более устойчивого эффекта, чем несколько коротких
-								перерывов.
-							</p>
-							<p class="mb-3 text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
-								Почему? Пока вы в отпуске, стрессовая среда временно исчезает. Но за это время не
-								происходит ничего, что изменило бы то, как вы в ней работаете: <strong
-									class="font-semibold"
-									>не меняются убеждения, не появляются новые способы реагирования, не становятся
-									другими поведенческие паттерны</strong
-								>. А когда вы возвращаетесь — вас встречают те же требования, та же организационная
-								среда, и плюс к этому — накопившийся хвост задач, который стирает послевкусие отдыха
-								за несколько дней.
-							</p>
-						</div>
-					{/if}
-					<button
-						type="button"
-						onclick={() => (openWhy[0] = !openWhy[0])}
-						aria-expanded={openWhy[0] ? 'true' : 'false'}
-						class="mt-1 flex cursor-pointer items-center gap-2 border-b border-primary pb-0.5 text-[15px] text-foreground/60 hover:text-foreground/80"
-					>
-						{openWhy[0] ? 'скрыть' : 'и что не так?'}
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							width="16"
-							height="16"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							class="transition-transform duration-300"
-							class:rotate-180={openWhy[0]}
-							aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg
+			<!-- три «почему» с иконками -->
+			<div class="grid grid-cols-1 gap-10 md:grid-cols-3 md:gap-12">
+				<Reveal width="full">
+					<div>
+						<img src="/vacation.webp" alt="" class="mb-4 h-10 w-10" aria-hidden="true" />
+						<h3 class="mb-4 text-[18px] leading-snug font-extrabold text-navy lg:text-[20px]">
+							почему отпуск не помогает
+						</h3>
+						<p class="mb-3 text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
+							Исследования дают однозначный ответ: отпуск умеренно улучшает самочувствие — снижает
+							стресс, улучшает настроение, снимает усталость.
+						</p>
+						{#if openWhy[0]}
+							<div transition:slide={{ duration: 250 }}>
+								<p class="mb-3 text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
+									Но эффект невелик, и в большинстве продольных исследований он <strong
+										class="font-semibold">полностью гаснет в течение одной-двух недель</strong
+									> после возвращения на работу.
+								</p>
+								<p class="mb-3 text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
+									Причём — и это особенно интересно — <strong
+										>продолжительность отпуска почти ничего не меняет</strong
+									>. Более длинный отпуск не даёт более устойчивого эффекта, чем несколько коротких
+									перерывов.
+								</p>
+								<p class="mb-3 text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
+									Почему? Пока вы в отпуске, стрессовая среда временно исчезает. Но за это время не
+									происходит ничего, что изменило бы то, как вы в ней работаете: <strong
+										class="font-semibold"
+										>не меняются убеждения, не появляются новые способы реагирования, не становятся
+										другими поведенческие паттерны</strong
+									>. А когда вы возвращаетесь — вас встречают те же требования, та же
+									организационная среда, и плюс к этому — накопившийся хвост задач, который стирает
+									послевкусие отдыха за несколько дней.
+								</p>
+							</div>
+						{/if}
+						<button
+							type="button"
+							onclick={() => (openWhy[0] = !openWhy[0])}
+							aria-expanded={openWhy[0] ? 'true' : 'false'}
+							class="mt-1 flex cursor-pointer items-center gap-2 border-b border-primary pb-0.5 text-[15px] text-foreground/60 hover:text-foreground/80"
 						>
-					</button>
-				</div>
-			</Reveal>
-			<Reveal width="full">
-				<div>
-					<img src="/time_management.webp" alt="" class="mb-4 h-10 w-10" aria-hidden="true" />
-					<h3 class="mb-4 text-[18px] leading-snug font-extrabold text-navy lg:text-[20px]">
-						почему тайм-менеджмент не спасает
-					</h3>
-					<p class="mb-3 text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
-						Логика кажется убедительной: если проблема в перегрузке — нужно научиться лучше
-						организовывать время, расставлять приоритеты, работать эффективнее, и станет легче.
-					</p>
-					{#if openWhy[1]}
-						<div transition:slide={{ duration: 250 }}>
-							<p class="mb-3 text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
-								Иногда — да, временно помогает. Но у этого подхода есть принципиальное ограничение:
-								тайм-менеджмент — это <strong class="font-semibold"
-									>инструмент для работы внутри системы, а не для её изменения</strong
-								>.
-							</p>
-							<p class="mb-3 text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
-								Исследования в рамках модели Job Demands–Resources показывают: выгорание снижается,
-								когда либо уменьшаются требования, либо увеличиваются ресурсы. Тайм-менеджмент сам
-								по себе ни того, ни другого не даёт.
-							</p>
-							<p class="mb-3 text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
-								Хуже того — если его используют для того, чтобы впихнуть больше задач в тот же день,
-								<strong class="font-semibold">он не снижает выгорание, а поддерживает его</strong>.
-								Вы работаете эффективнее, но в той же дисфункциональной системе, с теми же
-								несоответствиями. Просто быстрее к ней адаптируетесь — на какое-то время. Обзоры по
-								выгоранию подчёркивают прямо: программы, которые нацелены только на индивидуальные
-								навыки без изменения организационной среды, дают меньший и менее устойчивый эффект.
-							</p>
-						</div>
-					{/if}
-					<button
-						type="button"
-						onclick={() => (openWhy[1] = !openWhy[1])}
-						aria-expanded={openWhy[1] ? 'true' : 'false'}
-						class="mt-1 flex cursor-pointer items-center gap-2 border-b border-primary pb-0.5 text-[15px] text-foreground/60 hover:text-foreground/80"
-					>
-						{openWhy[1] ? 'скрыть' : 'в чём подвох?'}
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							width="16"
-							height="16"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							class="transition-transform duration-300"
-							class:rotate-180={openWhy[1]}
-							aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg
+							{openWhy[0] ? 'скрыть' : 'и что не так?'}
+							<svg
+								xmlns="http://www.w3.org/2000/svg"
+								width="16"
+								height="16"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								class="transition-transform duration-300"
+								class:rotate-180={openWhy[0]}
+								aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg
+							>
+						</button>
+					</div>
+				</Reveal>
+				<Reveal width="full">
+					<div>
+						<img src="/time_management.webp" alt="" class="mb-4 h-10 w-10" aria-hidden="true" />
+						<h3 class="mb-4 text-[18px] leading-snug font-extrabold text-navy lg:text-[20px]">
+							почему тайм-менеджмент не спасает
+						</h3>
+						<p class="mb-3 text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
+							Логика кажется убедительной: если проблема в перегрузке — нужно научиться лучше
+							организовывать время, расставлять приоритеты, работать эффективнее, и станет легче.
+						</p>
+						{#if openWhy[1]}
+							<div transition:slide={{ duration: 250 }}>
+								<p class="mb-3 text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
+									Иногда — да, временно помогает. Но у этого подхода есть принципиальное
+									ограничение: тайм-менеджмент — это <strong class="font-semibold"
+										>инструмент для работы внутри системы, а не для её изменения</strong
+									>.
+								</p>
+								<p class="mb-3 text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
+									Исследования в рамках модели Job Demands–Resources показывают: выгорание
+									снижается, когда либо уменьшаются требования, либо увеличиваются ресурсы.
+									Тайм-менеджмент сам по себе ни того, ни другого не даёт.
+								</p>
+								<p class="mb-3 text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
+									Хуже того — если его используют для того, чтобы впихнуть больше задач в тот же
+									день,
+									<strong class="font-semibold">он не снижает выгорание, а поддерживает его</strong
+									>. Вы работаете эффективнее, но в той же дисфункциональной системе, с теми же
+									несоответствиями. Просто быстрее к ней адаптируетесь — на какое-то время. Обзоры
+									по выгоранию подчёркивают прямо: программы, которые нацелены только на
+									индивидуальные навыки без изменения организационной среды, дают меньший и менее
+									устойчивый эффект.
+								</p>
+							</div>
+						{/if}
+						<button
+							type="button"
+							onclick={() => (openWhy[1] = !openWhy[1])}
+							aria-expanded={openWhy[1] ? 'true' : 'false'}
+							class="mt-1 flex cursor-pointer items-center gap-2 border-b border-primary pb-0.5 text-[15px] text-foreground/60 hover:text-foreground/80"
 						>
-					</button>
-				</div>
-			</Reveal>
-			<Reveal width="full">
-				<div>
-					<img src="/willpower.webp" alt="" class="mb-4 h-10 w-10" aria-hidden="true" />
-					<h3 class="mb-4 text-[18px] leading-snug font-extrabold text-navy lg:text-[20px]">
-						почему «просто взять себя в руки» ускоряет разрушение
-					</h3>
-					<p class="mb-3 text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
-						Самодисциплина и мотивация — инструменты здоровой системы. Они хорошо работают, когда у
-						вас есть ресурс.
-					</p>
-					{#if openWhy[2]}
-						<div transition:slide={{ duration: 250 }}>
-							<p class="mb-3 text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
-								Когда ресурса нет — они перестают быть инструментами роста и <strong
-									>превращаются в механизм давления</strong
-								>.
-							</p>
-							<p class="mb-3 text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
-								При выгорании ваш организм уже работает на пределе. Восстановительные механизмы
-								ослаблены. В этой точке требование «собраться и работать» означает одно: <strong
-									class="font-semibold">усилить давление на систему, которая уже истощена</strong
-								>. Это не путь к восстановлению — это
-								<strong class="font-semibold">путь к более глубокому выгоранию</strong>. Мотивация и
-								способность к самоорганизации возвращаются сами, когда система снова становится
-								устойчивой.
-							</p>
-						</div>
-					{/if}
-					<button
-						type="button"
-						onclick={() => (openWhy[2] = !openWhy[2])}
-						aria-expanded={openWhy[2] ? 'true' : 'false'}
-						class="mt-1 flex cursor-pointer items-center gap-2 border-b border-primary pb-0.5 text-[15px] text-foreground/60 hover:text-foreground/80"
-					>
-						{openWhy[2] ? 'скрыть' : 'почему не помогает?'}
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							width="16"
-							height="16"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							class="transition-transform duration-300"
-							class:rotate-180={openWhy[2]}
-							aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg
+							{openWhy[1] ? 'скрыть' : 'в чём подвох?'}
+							<svg
+								xmlns="http://www.w3.org/2000/svg"
+								width="16"
+								height="16"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								class="transition-transform duration-300"
+								class:rotate-180={openWhy[1]}
+								aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg
+							>
+						</button>
+					</div>
+				</Reveal>
+				<Reveal width="full">
+					<div>
+						<img src="/willpower.webp" alt="" class="mb-4 h-10 w-10" aria-hidden="true" />
+						<h3 class="mb-4 text-[18px] leading-snug font-extrabold text-navy lg:text-[20px]">
+							почему «просто взять себя в руки» ускоряет разрушение
+						</h3>
+						<p class="mb-3 text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
+							Самодисциплина и мотивация — инструменты здоровой системы. Они хорошо работают, когда
+							у вас есть ресурс.
+						</p>
+						{#if openWhy[2]}
+							<div transition:slide={{ duration: 250 }}>
+								<p class="mb-3 text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
+									Когда ресурса нет — они перестают быть инструментами роста и <strong
+										>превращаются в механизм давления</strong
+									>.
+								</p>
+								<p class="mb-3 text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
+									При выгорании ваш организм уже работает на пределе. Восстановительные механизмы
+									ослаблены. В этой точке требование «собраться и работать» означает одно: <strong
+										class="font-semibold">усилить давление на систему, которая уже истощена</strong
+									>. Это не путь к восстановлению — это
+									<strong class="font-semibold">путь к более глубокому выгоранию</strong>. Мотивация
+									и способность к самоорганизации возвращаются сами, когда система снова становится
+									устойчивой.
+								</p>
+							</div>
+						{/if}
+						<button
+							type="button"
+							onclick={() => (openWhy[2] = !openWhy[2])}
+							aria-expanded={openWhy[2] ? 'true' : 'false'}
+							class="mt-1 flex cursor-pointer items-center gap-2 border-b border-primary pb-0.5 text-[15px] text-foreground/60 hover:text-foreground/80"
 						>
-					</button>
-				</div>
-			</Reveal>
-		</div>
+							{openWhy[2] ? 'скрыть' : 'почему не помогает?'}
+							<svg
+								xmlns="http://www.w3.org/2000/svg"
+								width="16"
+								height="16"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								class="transition-transform duration-300"
+								class:rotate-180={openWhy[2]}
+								aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg
+							>
+						</button>
+					</div>
+				</Reveal>
+			</div>
+		{/if}
 
 		<!-- большая рукописная цитата с засечными кавычками и дудлами -->
 		<Reveal width="full">
@@ -695,12 +764,20 @@
 					aria-hidden="true">“</span
 				>
 				<p class="mb-7 font-caveat text-[28px] leading-[1.4] font-bold text-primary lg:text-[34px]">
-					Отпуск убирает стресс временно. Тайм-менеджмент помогает работать быстрее в той же
-					сломанной системе. «Взять себя в руки» при истощении — это давление на иссякший ресурс.
+					{#if topic}
+						{topic.quote[0]}
+					{:else}
+						Отпуск убирает стресс временно. Тайм-менеджмент помогает работать быстрее в той же
+						сломанной системе. «Взять себя в руки» при истощении — это давление на иссякший ресурс.
+					{/if}
 				</p>
 				<p class="font-caveat text-[28px] leading-snug font-bold text-navy lg:text-[34px]">
-					Психотерапия меняет то, как вы себя ведёте и что чувствуете в тех обстоятельствах, которые
-					сложились вокруг.
+					{#if topic}
+						{topic.quote[1]}
+					{:else}
+						Психотерапия меняет то, как вы себя ведёте и что чувствуете в тех обстоятельствах,
+						которые сложились вокруг.
+					{/if}
 				</p>
 				<span
 					class="pointer-events-none absolute top-18 -right-15 font-serif text-[90px] leading-none text-primary select-none"
@@ -732,62 +809,95 @@
 		<Reveal width="full">
 			<div class="mx-auto max-w-[1200px] rounded-[28px] bg-card px-6 py-7">
 				<h2 class="mb-7 text-center font-caveat text-[28px] font-bold text-navy lg:text-[34px]">
-					Что мы делаем в терапии принципиально иначе
+					{topic ? 'Как мы разберём это на встрече' : 'Что мы делаем в терапии принципиально иначе'}
 				</h2>
-				<div class="grid grid-cols-1 gap-8 md:grid-cols-3 md:gap-10">
-					<div>
-						<div class="mb-3.5 font-caveat text-[30px] leading-none font-bold text-primary">01</div>
-						<p class="text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
-							Разбираемся, что именно держит вас в истощении — перфекционизм, невозможность
-							отключиться, страх ошибки. <strong class="font-semibold text-foreground"
-								>Не просто называем это, а меняем.</strong
-							> Параллельно учимся конкретным инструментам: как принимать решения, когда уже перегружен,
-							и как выстраивать поведение, а не просто убеждать себя думать иначе.
-						</p>
+				{#if topic}
+					<div class="grid grid-cols-1 gap-8 md:grid-cols-3 md:gap-10">
+						{#each topic.paragraphs.slice(1) as paragraph, index}
+							<div>
+								<div class="mb-3.5 font-caveat text-[30px] leading-none font-bold text-primary">
+									0{index + 1}
+								</div>
+								<p class="text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
+									{paragraph}
+								</p>
+							</div>
+						{/each}
 					</div>
-					<div>
-						<div class="mb-3.5 font-caveat text-[30px] leading-none font-bold text-primary">02</div>
-						<p class="text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
-							Смещаем фокус с контроля симптомов на другое: учимся быть в контакте с тем, что
-							происходит прямо сейчас, не воевать с трудными эмоциями — и <strong
-								class="font-semibold text-foreground"
-								>двигаться в сторону того, что для вас важно</strong
-							>, даже когда тяжело. Это работает лучше, чем попытки взять себя в руки.
-						</p>
+				{:else}
+					<div class="grid grid-cols-1 gap-8 md:grid-cols-3 md:gap-10">
+						<div>
+							<div class="mb-3.5 font-caveat text-[30px] leading-none font-bold text-primary">
+								01
+							</div>
+							<p class="text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
+								Разбираемся, что именно держит вас в истощении — перфекционизм, невозможность
+								отключиться, страх ошибки. <strong class="font-semibold text-foreground"
+									>Не просто называем это, а меняем.</strong
+								> Параллельно учимся конкретным инструментам: как принимать решения, когда уже перегружен,
+								и как выстраивать поведение, а не просто убеждать себя думать иначе.
+							</p>
+						</div>
+						<div>
+							<div class="mb-3.5 font-caveat text-[30px] leading-none font-bold text-primary">
+								02
+							</div>
+							<p class="text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
+								Смещаем фокус с контроля симптомов на другое: учимся быть в контакте с тем, что
+								происходит прямо сейчас, не воевать с трудными эмоциями — и <strong
+									class="font-semibold text-foreground"
+									>двигаться в сторону того, что для вас важно</strong
+								>, даже когда тяжело. Это работает лучше, чем попытки взять себя в руки.
+							</p>
+						</div>
+						<div>
+							<div class="mb-3.5 font-caveat text-[30px] leading-none font-bold text-primary">
+								03
+							</div>
+							<p class="text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
+								Практикуем новые способы реагирования <strong class="font-semibold text-foreground"
+									>на реальных ситуациях</strong
+								> — тех, что уже происходят в вашей работе. Навык формируется там, где возникает проблема,
+								а не во время сессий.
+							</p>
+						</div>
 					</div>
-					<div>
-						<div class="mb-3.5 font-caveat text-[30px] leading-none font-bold text-primary">03</div>
-						<p class="text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]">
-							Практикуем новые способы реагирования <strong class="font-semibold text-foreground"
-								>на реальных ситуациях</strong
-							> — тех, что уже происходят в вашей работе. Навык формируется там, где возникает проблема,
-							а не во время сессий.
-						</p>
-					</div>
-				</div>
-				<p
-					class="mt-10 border-t border-border pt-7 text-[16px] leading-relaxed text-foreground/70 lg:text-[18px]"
-				>
-					<strong class="font-semibold text-foreground">Результат:</strong> исследования показывают,
-					что эффект по снижению выгорания и стресса
-					<strong class="font-semibold text-foreground"
-						>не только сохраняется, но и усиливается на 6–12-месячном горизонте</strong
-					>. Человек продолжает применять освоенные способы реагирования
-					<strong class="font-semibold text-foreground">уже без терапевта</strong>.
-				</p>
+					<p
+						class="mt-10 border-t border-border pt-7 text-[16px] leading-relaxed text-foreground/70 lg:text-[18px]"
+					>
+						<strong class="font-semibold text-foreground">Результат:</strong> исследования
+						показывают, что эффект по снижению выгорания и стресса
+						<strong class="font-semibold text-foreground"
+							>не только сохраняется, но и усиливается на 6–12-месячном горизонте</strong
+						>. Человек продолжает применять освоенные способы реагирования
+						<strong class="font-semibold text-foreground">уже без терапевта</strong>.
+					</p>
+				{/if}
 			</div>
 		</Reveal>
 
-		<p
-			class="mx-auto mt-8 max-w-[880px] text-center text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]"
-		>
-			Если хотите отдельно оценить признаки выгорания на работе, можно пройти
-			<a
-				href="/questionnaires/bat23"
-				class="font-medium text-navy underline decoration-primary/60 underline-offset-4 hover:decoration-primary"
-				>BAT‑23</a
-			>.
-		</p>
+		{#if topic}
+			<nav aria-label="По теме" class="mt-8 flex flex-wrap justify-center gap-x-8">
+				{#each topic.related as [label, href]}
+					<a
+						{href}
+						class="inline-flex min-h-11 items-center text-navy underline decoration-primary underline-offset-4"
+						>{label}</a
+					>
+				{/each}
+			</nav>
+		{:else}
+			<p
+				class="mx-auto mt-8 max-w-[880px] text-center text-[16px] leading-relaxed text-foreground/75 lg:text-[18px]"
+			>
+				Если хотите отдельно оценить признаки выгорания на работе, можно пройти
+				<a
+					href="/questionnaires/bat23"
+					class="font-medium text-navy underline decoration-primary/60 underline-offset-4 hover:decoration-primary"
+					>BAT‑23</a
+				>.
+			</p>
+		{/if}
 	</div>
 </section>
 
@@ -856,7 +966,11 @@
 		<div class="grid grid-cols-1 items-start gap-12 lg:grid-cols-[1fr_420px] lg:gap-16">
 			<Reveal width="full" class="order-last lg:order-first">
 				<div class="space-y-4 text-[16px] leading-relaxed text-foreground/80 lg:text-[18px]">
-					<p>Меня зовут Андрей Калмыков, я психолог для выгорающих профессионалов.</p>
+					<p>
+						{topic
+							? 'Меня зовут Андрей Калмыков, я психолог-консультант.'
+							: 'Меня зовут Андрей Калмыков, я психолог для выгорающих профессионалов.'}
+					</p>
 					<p>
 						Я сам долго жил в режиме, который описывают мои клиенты: аспирантура плюс две работы
 						одновременно, ощущение, что остановиться нельзя, и всегда нужно двигаться к цели и быть
@@ -1009,7 +1123,7 @@
 								mobileWidth="100%"
 								width="250px"
 								height="70px"
-								onclick={() => reachGoal('pricing_single_click')}>Записаться</ButtonSvg
+								onclick={() => book('pricing_single_click')}>Записаться</ButtonSvg
 							>
 						</div>
 						<button
@@ -1078,7 +1192,7 @@
 								mobileWidth="100%"
 								width="250px"
 								height="70px"
-								onclick={() => reachGoal('pricing_package_click')}
+								onclick={() => book('pricing_package_click')}
 							>
 								Записаться
 							</ButtonSvg>
@@ -1239,15 +1353,20 @@
 	<div class="mx-auto flex max-w-[820px] flex-col items-center px-5">
 		<Reveal>
 			<h2 class="font-caveat text-[34px] leading-[1.12] font-bold lg:text-[40px]">
-				Вы уже достаточно долго говорите себе «ещё немного — и станет легче»
+				{topic?.closing[0] ??
+					'Вы уже достаточно долго говорите себе «ещё немного — и станет легче»'}
 			</h2>
 		</Reveal>
 		<Reveal>
 			<p
 				class="mx-auto mt-6 mb-6 max-w-[620px] text-[16px] leading-relaxed text-white/70 lg:text-[18px]"
 			>
-				Выгорание не проходит само — оно накапливается. Но оно решаемо, если работать с правильной
-				точкой приложения усилий.
+				{#if topic}
+					{topic.closing[1]}
+				{:else}
+					Выгорание не проходит само — оно накапливается. Но оно решаемо, если работать с правильной
+					точкой приложения усилий.
+				{/if}
 			</p>
 		</Reveal>
 		<Reveal>
@@ -1298,7 +1417,7 @@
 		</Reveal>
 
 		<div class="flex flex-col border-t border-navy/12">
-			{#each sessionFaq as item, i}
+			{#each topic?.faq ?? sessionFaq as item, i}
 				<Reveal width="full">
 					<div class="border-b border-navy/12">
 						<button
@@ -1398,7 +1517,10 @@
 			<div class="mx-auto mt-2 flex">
 				<ButtonSvg
 					href="/booking?acquaintance"
-					onclick={() => reachGoal('modal_intro_click')}
+					onclick={() => {
+						reachGoal('modal_intro_click');
+						if (topic) reachGoal('service_intro_click');
+					}}
 					variant="1"
 					mobileWidth="250px"
 					mobileHeight="60px"

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { navigationLinks, anchorLinks } from '#lib/data/navigation.js';
+	import { navigationLinks, footerLinks, anchorLinks as burnoutAnchors } from '#lib/data/navigation.js';
 	import { page } from '$app/state';
 	import { cn } from '#lib/utils.js';
 	import { onMount } from 'svelte';
@@ -17,9 +17,19 @@
 	let menuColor = $state<'black' | 'white'>(initialMenuColor);
 	let scrolled = $state(false);
 	let headerElement: HTMLDivElement | null = null;
+	const anchorLinks = $derived.by(() => {
+		const path = page.url.pathname;
+		if (path === '/burnout') return burnoutAnchors;
+		if (path !== '/psychologist-for-it' && path !== '/procrastination') return [];
+		return burnoutAnchors.map(({ label, link }) => ({
+			label: link.endsWith('#reasons') ? 'пример' : label,
+			link: link.replace('/burnout', path)
+		}));
+	});
+
 	let activeAnchor = $state('');
 	$effect(() => {
-		if (page.url.pathname !== '/burnout') {
+		if (!anchorLinks.length) {
 			activeAnchor = '';
 			return;
 		}
@@ -170,7 +180,7 @@
 	</div>
 
 	<!-- строка ЯКОРЕЙ: без фона, висит под основной строкой -->
-	{#if page.url.pathname === '/burnout'}
+	{#if anchorLinks.length}
 		<div class="w-full">
 			<div
 				class="mx-auto flex w-full max-w-full justify-end px-5 pt-2 md:max-w-[760px] lg:max-w-[1600px]"
@@ -274,7 +284,7 @@
 >
 	<nav aria-label="Меню навигации мобильное" class="flex-1 overflow-y-auto px-4">
 		<ul class="mt-14 flex list-none flex-col gap-1 p-0">
-			{#each navigationLinks as link}
+			{#each footerLinks as link}
 				<li>
 					<a
 						href={link.link}
@@ -289,7 +299,7 @@
 						{link.label}
 					</a>
 
-					{#if link.link === '/burnout' && page.url.pathname === '/burnout'}
+					{#if link.link === page.url.pathname && anchorLinks.length}
 						<ul class="mt-1 mb-2 ml-4 flex list-none flex-col border-l border-border pl-5">
 							{#each anchorLinks as anchor}
 								{@const isActive = activeAnchor === anchor.link.split('#')[1]}

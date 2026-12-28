@@ -58,7 +58,7 @@ export const telegramChannel = {
 	link: 'https://t.me/kalmykov_psy'
 };
 
-export const footerLinks = [
+export const footerLinks: typeof navigationLinks = [
 	...navigationLinks,
 	{ link: '/psychologist-for-it', label: 'Психолог для IT-специалистов' },
 	{ link: '/procrastination', label: 'Прокрастинация' }

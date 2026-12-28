@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { practiceJsonLd, practicePages, type PracticePage } from '#lib/data/practiceSeo.js';
+	import { consultations } from '#lib/data/consultations.js';
 	import { sessionFaqJsonLd } from '#lib/data/sessionFaq.js';
 	import type { ServicePrices } from '#lib/pricing.js';
 
@@ -25,7 +26,5 @@
 	<meta name="twitter:description" content={meta.description} />
 	<meta name="twitter:image" content={image} />
 	{@html `<script type="application/ld+json">${practiceJsonLd(kind, url, prices)}</script>`}
-	{#if kind === 'home' || kind === 'burnout'}
-		{@html `<script type="application/ld+json">${sessionFaqJsonLd()}</script>`}
-	{/if}
+	{@html `<script type="application/ld+json">${sessionFaqJsonLd(kind === 'it' || kind === 'procrastination' ? consultations[kind].faq : undefined)}</script>`}
 </svelte:head>

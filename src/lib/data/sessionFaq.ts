@@ -35,11 +35,11 @@ export const sessionFaq: SessionFaqItem[] = [
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** Разметка schema.org FAQPage: вопросы с заглавной буквы, ответы без markdown. */
-export function sessionFaqJsonLd(): string {
+export function sessionFaqJsonLd(items: readonly SessionFaqItem[] = sessionFaq): string {
 	return JSON.stringify({
 		'@context': 'https://schema.org',
 		'@type': 'FAQPage',
-		mainEntity: sessionFaq.map((item) => ({
+		mainEntity: items.map((item) => ({
 			'@type': 'Question',
 			name: capitalize(item.q),
 			acceptedAnswer: {
