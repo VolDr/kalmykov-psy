@@ -79,7 +79,12 @@ export function recordEntry(url: URL, referrer: string) {
 				params: { source: visit.source, aiVisit: visit.id }
 			})
 		}).catch(() => {});
+		// Только нормализованные значения. ID визита остаётся в собственной БД.
+		if (typeof window !== 'undefined' && typeof window.ym === 'function') {
+			window.ym(105424317, 'params', { ai_source: visit.source, ai_landing: page });
+			window.ym(105424317, 'reachGoal', 'ai_entry');
+		}
 	} catch {
-		/* При запрете sessionStorage консультации остаются доступны. */
+		/* Ошибки аналитики не должны блокировать запись. */
 	}
 }

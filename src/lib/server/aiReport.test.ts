@@ -29,6 +29,8 @@ describe('AI referral attribution', () => {
 		expect(nextVisit(url, 'https://example.org', visit, 200)).toBeNull();
 	});
 	it('sends one entry, never a questionnaire identifier or full referrer', () => {
+		const ym = vi.fn();
+		vi.stubGlobal('window', { ym });
 		const request = vi.fn().mockResolvedValue({});
 		const values = new Map<string, string>();
 		vi.stubGlobal('fetch', request);
@@ -42,6 +44,10 @@ describe('AI referral attribution', () => {
 			'https://chatgpt.com/c/private'
 		);
 		recordEntry(new URL('/booking', url), '');
+		expect(ym.mock.calls).toEqual([
+			[105424317, 'params', { ai_source: 'ChatGPT', ai_landing: '/questionnaires' }],
+			[105424317, 'reachGoal', 'ai_entry']
+		]);
 		expect(request).toHaveBeenCalledTimes(1);
 		const body = request.mock.calls[0][1].body;
 		expect(JSON.parse(body)).toMatchObject({

@@ -67,10 +67,11 @@
 			recordEntry(to.url, from ? '' : document.referrer);
 			if (to.url.pathname === '/booking') reachGoal('booking_page_open');
 		}
-		if (shallow && type === 'goto') return;
+		// Первый просмотр уже отправлен при init счётчика.
+		if (type === 'enter' || shallow) return;
 
 		if (
-			!/^\/(meet|webinar|admin\/translations\/interviews|translate\/interview)(\/|$)/.test(
+			!/^\/(meet|webinar|admin|play|translate)(\/|$)/.test(
 				window.location.pathname
 			) &&
 			typeof window.ym === 'function'
