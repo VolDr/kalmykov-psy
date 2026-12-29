@@ -202,9 +202,10 @@
 					<TextSvg
 						textSize="45px"
 						variant="3"
-						width="450px"
-						mobileWidth="350px"
-						mobileTextSize="34px">{topic?.headline[1] ?? '«дотянуть до пятницы»'}</TextSvg
+						width={topic ? 'fit-content' : '450px'}
+						mobileWidth={topic ? 'fit-content' : '350px'}
+						mobileTextSize={topic ? '34px' : 'min(34px, 8.3vw)'}
+						>{topic?.headline[1] ?? '«дотянуть до пятницы»'}</TextSvg
 					><br />{topic?.headline[2] ?? 'но выходные уже'} <br />{topic?.headline[3] ??
 						'не восстанавливают?'}
 				</h1>
