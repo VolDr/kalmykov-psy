@@ -3,6 +3,7 @@
 	import type { GameQuestion } from '../../../db/schema';
 	import { quizToJson, type ImportedMeta } from '#lib/data/game-quiz-json.js';
 	import QuestionCard from './QuestionCard.svelte';
+	import BulkAudio from './BulkAudio.svelte';
 	import QuizJsonPanel from './QuizJsonPanel.svelte';
 
 	type QuizDraft = {
@@ -26,6 +27,7 @@
 	// начальное значение берём один раз
 	let draft = $state<QuizDraft>(structuredClone($state.snapshot(initial)));
 	let submitting = $state(false);
+	let uploads = $state(0);
 
 	const payload = $derived(
 		JSON.stringify({
@@ -64,7 +66,13 @@
 	}
 </script>
 
-<div class="mb-6">
+<BulkAudio
+	questions={draft.questions}
+	locked={uploads > 0 || submitting}
+	onbusy={(delta) => (uploads += delta)}
+	onattach={(i, audio) => (draft.questions[i].audio = audio)}
+/>
+<div class="mb-6" inert={uploads > 0 || submitting}>
 	<QuizJsonPanel currentJson={quizToJson(draft)} onimport={importQuiz} />
 </div>
 
@@ -72,7 +80,11 @@
 	method="POST"
 	action="?/save"
 	class="space-y-6"
-	use:enhance={() => {
+	use:enhance={({ cancel }) => {
+		if (uploads) {
+			cancel();
+			return;
+		}
 		submitting = true;
 		return async ({ update }) => {
 			await update({ reset: false });
@@ -120,12 +132,13 @@
 		</div>
 	</div>
 
-	<div class="space-y-4">
+	<div class="space-y-4" inert={uploads > 0 || submitting}>
 		<h2 class="text-lg font-semibold">Вопросы ({draft.questions.length})</h2>
 
 		{#each draft.questions as _, i (i)}
 			<QuestionCard
 				bind:question={draft.questions[i]}
+				onupload={(delta) => (uploads += delta)}
 				index={i}
 				onmove={(delta) => moveQuestion(i, delta)}
 				onremove={() => removeQuestion(i)}
@@ -149,9 +162,9 @@
 
 	<button
 		type="submit"
-		disabled={submitting}
+		disabled={submitting || uploads > 0}
 		class="cursor-pointer rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
 	>
-		Сохранить
+		{uploads ? 'Загружаем озвучку…' : 'Сохранить'}
 	</button>
 </form>

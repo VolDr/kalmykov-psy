@@ -1,0 +1,72 @@
+body {
+	margin: 0;
+	background: #000;
+	color: white;
+	font:
+		2vw/1.35 system-ui,
+		sans-serif;
+}
+main {
+	width: 78%;
+	margin: 5vh auto;
+}
+h1 {
+	margin: 0;
+}
+p,
+small {
+	color: #c3c3cc;
+}
+button {
+	color: white;
+	background: #17171b;
+	border: 2px solid #38383e;
+	padding: 0.6em 1em;
+	border-radius: 0.65em;
+	font: inherit;
+	cursor: pointer;
+	margin: 0.35em;
+}
+main button {
+	display: block;
+	width: 100%;
+	text-align: left;
+	margin: 0.7em 0;
+}
+small {
+	display: block;
+	margin-top: 0.25em;
+	font-size: 0.74em;
+}
+button:focus,
+button:hover {
+	outline: none;
+	border-color: #ffce67;
+	box-shadow: 0 0 0 3px #ffce67;
+}
+button:disabled {
+	opacity: 0.5;
+}
+#action {
+	background: #ffce67;
+	color: #000;
+	font-weight: bold;
+}
+iframe {
+	width: 100%;
+	height: 88vh;
+	border: none;
+	vertical-align: top;
+}
+footer {
+	text-align: center;
+	font-size: 1.55vw;
+}
+aside:not(:empty) {
+	position: fixed;
+	bottom: 13vh;
+	left: 8vw;
+	background: #291e15;
+	color: #ffce67;
+	padding: 0.65em;
+}

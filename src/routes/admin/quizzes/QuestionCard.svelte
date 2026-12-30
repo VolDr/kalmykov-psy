@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { audioIssue, uploadVoice } from '#lib/data/quiz-audio.js';
 	import type { GameQuestion } from '../../../db/schema';
 	import {
 		MAX_ANSWERS,
@@ -16,9 +17,10 @@
 		index: number;
 		onmove: (delta: number) => void;
 		onremove: () => void;
+		onupload: (delta: number) => void;
 	};
 
-	let { question = $bindable(), index, onmove, onremove }: Props = $props();
+	let { question = $bindable(), index, onmove, onremove, onupload }: Props = $props();
 
 	const kind = $derived<Kind>(
 		question.type === 'text' ? 'text' : question.type === 'multi' ? 'multi' : 'choice'
@@ -44,11 +46,11 @@
 		const firstRight = q.type === 'multi' ? (q.correct[0] ?? 0) : q.type === 'text' ? 0 : q.correct;
 
 		// Картинка и пояснение принадлежат вопросу, а не его типу — при смене типа остаются
-		const { image, explanation } = q;
+		const { image, audio, explanation } = q;
 
 		if (next === 'text') {
 			const right = q.type === 'text' ? '' : options[firstRight]?.trim();
-			question = { type: 'text', text: q.text, answers: [right || ''], image, explanation };
+			question = { type: 'text', text: q.text, answers: [right || ''], image, audio, explanation };
 		} else if (next === 'multi') {
 			question = {
 				type: 'multi',
@@ -56,10 +58,11 @@
 				options,
 				correct: [firstRight],
 				image,
+				audio,
 				explanation
 			};
 		} else {
-			question = { text: q.text, options, correct: firstRight, image, explanation };
+			question = { text: q.text, options, correct: firstRight, image, audio, explanation };
 		}
 	}
 
@@ -98,6 +101,27 @@
 	function removeAnswer(k: number) {
 		if (question.type === 'text' && question.answers.length > 1) question.answers.splice(k, 1);
 	}
+	let uploading = $state(false);
+	let audioError = $state('');
+	async function upload(input: HTMLInputElement) {
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file || uploading) return;
+		audioError = '';
+		audioError = audioIssue(file);
+		if (audioError) return;
+		const target = question;
+		uploading = true;
+		onupload(1);
+		try {
+			target.audio = await uploadVoice(file);
+		} catch (e) {
+			audioError = e instanceof Error ? e.message : 'Не удалось загрузить запись';
+		} finally {
+			uploading = false;
+			onupload(-1);
+		}
+	}
 </script>
 
 <fieldset class="space-y-3 rounded-lg border bg-white p-4">
@@ -108,9 +132,33 @@
 		maxlength="300"
 		placeholder="Текст вопроса"
 		aria-label="Текст вопроса {index + 1}"
-		class="w-full rounded-md border-gray-300"
-	></textarea>
-
+		class="w-full rounded-md border-gray-300"></textarea>
+	<div class="space-y-2 rounded-lg bg-gray-50 p-3 text-sm">
+		<label class="block font-medium">
+			Озвучка вопроса на ТВ · MP3 до 480 КБ
+			<input
+				class="mt-2 block w-full"
+				type="file"
+				accept=".mp3,audio/mpeg"
+				disabled={uploading}
+				onchange={(event) => upload(event.currentTarget)}
+			/>
+		</label>
+		{#if uploading}<p role="status">Загружаем…</p>{/if}
+		{#if audioError}<p class="text-red-600" role="alert">{audioError}</p>{/if}
+		{#if question.audio}
+			<audio controls preload="none" src={question.audio} class="w-full"></audio>
+			<button
+				type="button"
+				class="text-red-700 underline"
+				disabled={uploading}
+				onclick={() => delete question.audio}
+			>
+				Убрать озвучку
+			</button>
+			<p>Запись включится вместе с таймером. Сохраните викторину после изменений.</p>
+		{/if}
+	</div>
 	<div class="space-y-2">
 		<input
 			type="url"
@@ -235,8 +283,7 @@
 			maxlength={MAX_EXPLANATION}
 			placeholder="Например: Канберра стала столицей как компромисс между Сиднеем и Мельбурном"
 			aria-label="Пояснение к вопросу {index + 1}"
-			class="w-full rounded-md border-gray-300 text-sm"
-		></textarea>
+			class="w-full rounded-md border-gray-300 text-sm"></textarea>
 	</label>
 
 	<div class="flex flex-wrap gap-4 text-sm">

@@ -4,19 +4,31 @@ let audio,
 	enabled = false,
 	lastTone = '',
 	stopShow;
+// В Chromium 79 на webOS ещё нет replaceChildren.
+if (!Element.prototype.replaceChildren)
+	Element.prototype.replaceChildren = function (...children) {
+		this.textContent = '';
+		this.append(...children);
+	};
 const embedded = window.parent !== window;
 const soundButton = document.createElement('button');
 soundButton.className = 'sound';
 function setSound(on) {
 	enabled = on;
-	if (!on) silence();
+	if (!on) {
+		silence();
+		pauseVoice();
+	}
 	if (on) {
 		try {
 			if (!audio) {
 				audio = new AudioContext();
 				preload(audio);
 			}
-			audio.resume().catch(() => {});
+			audio
+				.resume()
+				.then(() => syncVoice(state))
+				.catch(() => {});
 		} catch {
 			enabled = false;
 		}
@@ -46,12 +58,12 @@ function preload(context) {
 	}
 }
 function silence() {
-	playing?.stop();
+	if (playing) playing.stop();
 	playing = undefined;
 }
 function cue(name, rate = 1, level = 0.7) {
 	const buffer = clips.get(name);
-	if (!enabled || audio?.state !== 'running' || document.hidden || !buffer) return;
+	if (!enabled || !audio || audio.state !== 'running' || document.hidden || !buffer) return;
 	silence();
 	const src = audio.createBufferSource(),
 		gain = audio.createGain();
@@ -75,7 +87,7 @@ function beep(sec) {
 		else cue('count', [0, 1.42, 1.18, 1][sec]);
 	} else if (state.phase === 'question' && sec <= 5) {
 		lastTone = tag;
-		cue('tick', 1 + (5 - sec) * 0.1, 0.55 + (5 - sec) * 0.09);
+		if (!narration || !narration.source) cue('tick', 1 + (5 - sec) * 0.1, 0.55 + (5 - sec) * 0.09);
 	}
 }
 function qr(code) {
@@ -102,7 +114,7 @@ function clock() {
 	return ring;
 }
 function updateClock() {
-	if (!timer || !state?.deadline) return;
+	if (!timer || !state || !state.deadline) return;
 	const ms = Math.max(0, state.deadline - state.now - (performance.now() - tick));
 	const seconds = Math.ceil(ms / 1000);
 	const ctx = timer.firstChild.getContext('2d');
@@ -124,7 +136,7 @@ function updateClock() {
 	if (label.textContent !== String(seconds)) {
 		label.textContent = String(seconds);
 		if (!matchMedia('(prefers-reduced-motion: reduce)').matches && seconds <= 3)
-			label.animate?.([{ transform: 'scale(1.16)' }, { transform: 'scale(1)' }], { duration: 210 });
+			label.animate([{ transform: 'scale(1.16)' }, { transform: 'scale(1)' }], { duration: 210 });
 	}
 	beep(seconds);
 }
@@ -178,12 +190,15 @@ function list(values, cls = 'people') {
 }
 function fullscreen() {
 	const b = el('button', 'На весь экран');
-	b.onclick = () => document.documentElement.requestFullscreen?.().catch(() => {});
+	b.onclick = () =>
+		document.documentElement.requestFullscreen &&
+		document.documentElement.requestFullscreen().catch(() => {});
 	return b;
 }
 function show(message) {
-	stopShow?.();
+	if (stopShow) stopShow();
 	silence();
+	pauseVoice();
 	state = null;
 	signature = null;
 	timer = null;
@@ -232,6 +247,60 @@ function roundDetails(parent, round, paginate = false) {
 	}
 	draw();
 }
+let narration;
+function pauseVoice() {
+	if (!narration || !narration.source) return;
+	narration.offset += Math.max(0, audio.currentTime - narration.began);
+	narration.source.onended = null;
+	narration.source.stop();
+	narration.source = null;
+}
+function syncVoice(s) {
+	if (!s || s.phase !== 'question') {
+		pauseVoice();
+		narration = null;
+		return;
+	}
+	if (s.paused || !enabled) {
+		pauseVoice();
+		return;
+	}
+	if (!audio || audio.state !== 'running' || !s.question || !s.question.audio) return;
+	const url = s.question.audio;
+	if (!narration || narration.index !== s.index || narration.url !== url) {
+		pauseVoice();
+		const item = { url, index: s.index, offset: 0 };
+		narration = item;
+		fetch(url)
+			.then((res) => {
+				if (!res.ok) throw Error();
+				return res.arrayBuffer();
+			})
+			.then((data) => audio.decodeAudioData(data))
+			.then((buffer) => {
+				if (narration === item) {
+					item.buffer = buffer;
+					syncVoice(state);
+				}
+			})
+			.catch(() => {
+				if (narration === item) item.done = true;
+			});
+		return;
+	}
+	const item = narration;
+	if (item.source || item.done || !item.buffer || item.offset >= item.buffer.duration) return;
+	const source = audio.createBufferSource();
+	source.buffer = item.buffer;
+	source.connect(audio.destination);
+	item.began = audio.currentTime;
+	item.source = source;
+	source.onended = () => {
+		item.source = null;
+		item.done = true;
+	};
+	source.start(0, item.offset);
+}
 let lastPhase;
 function display(s, force = false) {
 	// Все изменения во время вопроса — только в таймере; не пересоздаём DOM каждую секунду.
@@ -240,8 +309,9 @@ function display(s, force = false) {
 	if (s.paused || s.phase === 'lobby' || s.phase !== lastPhase) silence();
 	if (s.phase === 'reveal' && lastPhase === 'question' && !s.paused) cue('reveal');
 	lastPhase = s.phase;
-	if (s.phase !== 'finished') stopShow?.();
+	if (s.phase !== 'finished') if (stopShow) stopShow();
 	state = s;
+	syncVoice(s);
 	tick = performance.now();
 	if (!force && signature === sig) {
 		if (s.readiness) status(s);
@@ -395,7 +465,7 @@ async function poll() {
 	if (serial === n)
 		polling = setTimeout(
 			poll,
-			state?.phase === 'finished' ? 2000 : state?.phase === 'countdown' ? 250 : 500
+			state && state.phase === 'finished' ? 2000 : state && state.phase === 'countdown' ? 250 : 500
 		);
 }
 if (!/^[\da-f]{48}$/.test(key)) show('Откройте отдельную ссылку «Экран ТВ» из комнаты ведущего.');

@@ -760,7 +760,8 @@ export function screenView(code: string, key: string | null): ScreenView | null 
 						text: q.text,
 						kind: q.type ?? 'choice',
 						options: q.type === 'text' ? [] : q.options,
-						image: q.image ?? null
+						image: q.image ?? null,
+						...(phase === 'question' && q.audio && { audio: q.audio })
 					}
 				: null,
 		players,

@@ -19,7 +19,12 @@ const fixture = {
 	title: 'Проба',
 	timeLimit: 10,
 	questions: [
-		{ text: 'Один?', options: ['А', 'Б'], correct: 1 },
+		{
+			text: 'Один?',
+			audio: '/quiz-audio/' + 'a'.repeat(64) + '.mp3',
+			options: ['А', 'Б'],
+			correct: 1
+		},
 		{ text: 'Два?', type: 'multi' as const, options: ['В', 'Г', 'Д'], correct: [0, 2] },
 		{ text: 'Ввод?', type: 'text' as const, answers: ['Ответ'] }
 	]
@@ -90,6 +95,8 @@ describe('room presentations', () => {
 		expect(tv().players).toEqual([]);
 		expect(tv().history).toEqual([]);
 		expect(tv().question).not.toHaveProperty('correct');
+		expect(tv().question?.audio).toBe(fixture.questions[0].audio);
+		expect(monitor['Аня'].question).not.toHaveProperty('audio');
 		pauseGame(code, host);
 		expect(tv().question).toBeNull();
 		resumeGame(code, host);

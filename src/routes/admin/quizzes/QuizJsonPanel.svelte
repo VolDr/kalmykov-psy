@@ -75,17 +75,19 @@
 		<p class="text-gray-600">
 			Вставьте JSON — целой викториной или просто списком вопросов. Верный ответ в
 			<code>correct</code>: номер варианта с нуля (<code>1</code> — второй вариант) или точный текст
-			варианта. Несколько верных: <code>"type": "multi"</code> и <code>"correct"</code> списком (<code
-				>[0, 2]</code
-			>
+			варианта. Несколько верных: <code>"type": "multi"</code> и <code>"correct"</code> списком (<code>
+				[0, 2]
+			</code>
 			или тексты вариантов); очки — (верно отмеченные − неверно отмеченные) ÷ число верных, не ниже нуля.
 			Ввод ответа:
 			<code>"type": "text"</code> и список засчитываемых написаний <code>"answers"</code> вместо
 			<code>options</code> и <code>correct</code>. Картинка к вопросу — необязательное поле
 			<code>"image"</code>: ссылка
-			<code>https://…</code> или путь от корня сайта (<code>/папка/файл.webp</code>). Остальные поля
-			необязательны. Пояснение после ответа — необязательное поле <code>"explanation"</code> (до 600
-			символов): показывается всем после закрытия вопроса, показ ответа при этом становится дольше.
+			<code>https://…</code> или путь от корня сайта (<code>/папка/файл.webp</code>). Озвучка — поле
+			<code>audio</code>
+			с путём из экспорта. Записи можно загрузить по одной или пакетом. Остальные поля
+			необязательны. Пояснение после ответа — необязательное поле <code>"explanation"</code> (до 600 символов):
+			показывается всем после закрытия вопроса, показ ответа при этом становится дольше.
 		</p>
 
 		<textarea
@@ -94,8 +96,7 @@
 			spellcheck="false"
 			aria-label="JSON викторины"
 			placeholder={EXAMPLE}
-			class="w-full rounded-md border-gray-300 font-mono text-xs"
-		></textarea>
+			class="w-full rounded-md border-gray-300 font-mono text-xs"></textarea>
 
 		<div class="flex flex-wrap gap-3">
 			<button

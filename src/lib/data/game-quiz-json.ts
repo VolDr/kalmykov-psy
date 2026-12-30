@@ -19,8 +19,7 @@ export interface ImportedMeta {
 }
 
 export type QuizJsonResult =
-	| { ok: true; meta: ImportedMeta; questions: GameQuestion[] }
-	| { ok: false; error: string };
+	{ ok: true; meta: ImportedMeta; questions: GameQuestion[] } | { ok: false; error: string };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -172,6 +171,13 @@ function parseQuestion(raw: unknown, n: number): GameQuestion | string {
 	if (!text) return `${at}нет поля "text" (текст вопроса)`;
 	if (text.length > 300) return `${at}текст длиннее 300 символов`;
 
+	const audio = raw.audio;
+	if (
+		audio != null &&
+		audio !== '' &&
+		(typeof audio !== 'string' || !/^\/quiz-audio\/[a-f0-9]{64}\.mp3$/.test(audio))
+	)
+		return at + 'Загрузите MP3 через редактор вопроса';
 	const image = parseImageUrl(raw.image);
 	if (typeof image === 'object') return `${at}${image.error}`;
 
@@ -180,7 +186,12 @@ function parseQuestion(raw: unknown, n: number): GameQuestion | string {
 
 	const question = parseByType(raw, text, at);
 	if (typeof question === 'string') return question;
-	return { ...question, ...(image && { image }), ...(explanation && { explanation }) };
+	return {
+		...question,
+		...(typeof audio === 'string' && audio && { audio }),
+		...(image && { image }),
+		...(explanation && { explanation })
+	};
 }
 
 function parseByType(

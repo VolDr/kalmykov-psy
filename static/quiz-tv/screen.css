@@ -221,3 +221,38 @@ select {
 		width: min(55vw, 28vh);
 	}
 }
+@supports not (width: clamp(1px, 2vw, 3px)) {
+	:root {
+		font:
+			1.75vw/1.32 system-ui,
+			sans-serif;
+	}
+	main {
+		padding: 3vh 4vw;
+	}
+	h1 {
+		font-size: 3.3vw;
+	}
+	.large {
+		font-size: 7vw;
+	}
+	.ring {
+		width: 13vh;
+		font-size: 5vh;
+	}
+	.countdown .ring {
+		width: 54vh;
+		font-size: 25vh;
+	}
+	.qr {
+		width: 32vh;
+	}
+	.join > *,
+	.ready > *,
+	.controls > * {
+		margin-right: 1em;
+	}
+	.people {
+		grid-template-columns: repeat(4, 1fr);
+	}
+}

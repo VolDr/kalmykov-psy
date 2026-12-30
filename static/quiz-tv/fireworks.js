@@ -6,7 +6,8 @@ export function fireworks() {
 	if (!ctx) return;
 	canvas.setAttribute('aria-hidden', 'true');
 	canvas.style.position = 'fixed';
-	canvas.style.inset = '0';
+	canvas.style.top = '0';
+	canvas.style.left = '0';
 	canvas.style.pointerEvents = 'none';
 	canvas.style.zIndex = '10000';
 	canvas.width = innerWidth;
