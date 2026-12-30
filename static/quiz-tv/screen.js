@@ -9,9 +9,13 @@ const soundButton = document.createElement('button');
 soundButton.className = 'sound';
 function setSound(on) {
 	enabled = on;
+	if (!on) silence();
 	if (on) {
 		try {
-			if (!audio) audio = new AudioContext();
+			if (!audio) {
+				audio = new AudioContext();
+				preload(audio);
+			}
 			audio.resume().catch(() => {});
 		} catch {
 			enabled = false;
@@ -25,22 +29,54 @@ if (!embedded) {
 	soundButton.onclick = () => setSound(!enabled);
 	document.body.append(soundButton);
 }
+const clips = new Map();
+let playing;
+function preload(context) {
+	for (const name of ['start', 'tick', 'count', 'reveal', 'win']) {
+		fetch('/quiz-tv/audio/' + name + '.mp3')
+			.then((response) => {
+				if (!response.ok) throw Error('Missing audio');
+				return response.arrayBuffer();
+			})
+			.then((bytes) => context.decodeAudioData(bytes))
+			.then((buffer) => clips.set(name, buffer))
+			.catch(() => {
+				/* Без звука игра продолжается. */
+			});
+	}
+}
+function silence() {
+	playing?.stop();
+	playing = undefined;
+}
+function cue(name, rate = 1, level = 0.7) {
+	const buffer = clips.get(name);
+	if (!enabled || audio?.state !== 'running' || document.hidden || !buffer) return;
+	silence();
+	const src = audio.createBufferSource(),
+		gain = audio.createGain();
+	src.buffer = buffer;
+	src.playbackRate.value = rate;
+	gain.gain.value = level;
+	src.connect(gain);
+	gain.connect(audio.destination);
+	src.start();
+	playing = src;
+	src.onended = () => {
+		if (playing === src) playing = undefined;
+	};
+}
 function beep(sec) {
 	const tag = [state.index, state.phase, sec].join('/');
-	if (tag === lastTone || sec < 1 || sec > 3) return;
-	lastTone = tag;
-	if (!enabled || audio?.state !== 'running' || document.hidden) return;
-	const tone = audio.createOscillator(),
-		gain = audio.createGain(),
-		now = audio.currentTime;
-	tone.frequency.value = sec === 1 ? 950 : 650;
-	gain.gain.setValueAtTime(0, now);
-	gain.gain.linearRampToValueAtTime(0.13, now + 0.009);
-	gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
-	tone.connect(gain);
-	gain.connect(audio.destination);
-	tone.start();
-	tone.stop(now + 0.19);
+	if (tag === lastTone || sec < 1) return;
+	if (state.phase === 'countdown' && sec <= 3) {
+		lastTone = tag;
+		if (state.index === 0 && sec === 3) cue('start', 1.14);
+		else cue('count', [0, 1.42, 1.18, 1][sec]);
+	} else if (state.phase === 'question' && sec <= 5) {
+		lastTone = tag;
+		cue('tick', 1 + (5 - sec) * 0.1, 0.55 + (5 - sec) * 0.09);
+	}
 }
 function qr(code) {
 	const { data, size } = encode(location.origin + '/play/' + code, { border: 4, ecc: 'M' });
@@ -147,6 +183,7 @@ function fullscreen() {
 }
 function show(message) {
 	stopShow?.();
+	silence();
 	state = null;
 	signature = null;
 	timer = null;
@@ -195,10 +232,14 @@ function roundDetails(parent, round, paginate = false) {
 	}
 	draw();
 }
+let lastPhase;
 function display(s, force = false) {
 	// Все изменения во время вопроса — только в таймере; не пересоздаём DOM каждую секунду.
 	const sig = JSON.stringify([s.phase, s.paused, s.index, s.players, s.round, s.history.length]);
-	const finish = s.phase === 'finished' && state?.phase !== 'finished';
+	const finish = s.phase === 'finished' && lastPhase !== 'finished';
+	if (s.paused || s.phase === 'lobby' || s.phase !== lastPhase) silence();
+	if (s.phase === 'reveal' && lastPhase === 'question' && !s.paused) cue('reveal');
+	lastPhase = s.phase;
 	if (s.phase !== 'finished') stopShow?.();
 	state = s;
 	tick = performance.now();
@@ -254,7 +295,10 @@ function display(s, force = false) {
 			),
 			el('h2', 'Итоговые очки')
 		);
-		if (finish && winners.length) stopShow = fireworks();
+		if (finish && winners.length) {
+			stopShow = fireworks();
+			cue('win', 1, 0.62);
+		}
 		stage.append(
 			list(
 				s.players.map(
