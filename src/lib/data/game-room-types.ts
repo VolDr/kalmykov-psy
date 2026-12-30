@@ -16,6 +16,12 @@ export interface PlayerView {
 	answerText: string | null;
 }
 
+export interface Readiness {
+	roundId: string;
+	active: string[];
+	ready: string[];
+}
+
 export interface RoomView {
 	code: string;
 	quizTitle: string;
@@ -57,6 +63,7 @@ export interface RoomView {
 	players: PlayerView[];
 	/** Выделенный ведущий и экран показа. Обычная комната работает как раньше. */
 	presentation?: boolean;
+	readiness?: Readiness;
 	you: {
 		/** Только у ведущего ТВ-комнаты: ключ просмотра, не токен игрока. */
 		screenKey?: string;
@@ -83,4 +90,4 @@ export type RoomAction =
 	| { type: 'pause' }
 	| { type: 'resume' }
 	| { type: 'restart' }
-	| { type: 'next' };
+	| { type: 'next'; roundId: string };

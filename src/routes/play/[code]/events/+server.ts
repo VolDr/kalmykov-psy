@@ -47,7 +47,8 @@ export const GET: RequestHandler = ({ params, cookies, request }) => {
 					// поток уже закрыт клиентом
 				}
 			};
-			request.signal.addEventListener('abort', cleanup);
+			if (request.signal.aborted) cleanup();
+			else request.signal.addEventListener('abort', cleanup, { once: true });
 		},
 		cancel() {
 			cleanup();

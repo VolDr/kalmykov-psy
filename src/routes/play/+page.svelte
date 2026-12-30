@@ -30,8 +30,8 @@
 	</p>
 
 	<form class="mt-6 flex flex-wrap items-end gap-3" method="GET" action="/play">
-		<label
-			><span class="mb-1 block text-sm font-medium">Код комнаты</span>
+		<label>
+			<span class="mb-1 block text-sm font-medium">Код комнаты</span>
 			<input
 				name="code"
 				required
@@ -76,10 +76,11 @@
 
 		<label class="flex items-start gap-3 rounded-xl border border-border p-4">
 			<input type="checkbox" name="presentation" value="tv" class="mt-1" />
-			<span
-				><strong>Вести на телевизоре</strong><br />Я веду, а участники отвечают с телефонов. После
-				раунда на экране видны имена и ответы.</span
-			>
+			<span>
+				<strong>Вести на телевизоре</strong><br />На этом устройстве откроется экран игры. Участники
+				входят с телефонов по QR-коду или коду комнаты. После каждого вопроса все подтверждают
+				готовность продолжить.
+			</span>
 		</label>
 		{#if form?.error}
 			<p class="text-sm text-destructive" role="alert">{form.error}</p>

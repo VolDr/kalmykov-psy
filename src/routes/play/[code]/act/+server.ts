@@ -44,7 +44,7 @@ export const POST: RequestHandler = async ({ params, request, cookies, url }) =>
 		case 'resume':
 			return respond(resumeGame(code, token));
 		case 'next':
-			return respond(advancePresentedRound(code, token));
+			return respond(advancePresentedRound(code, token, action.roundId));
 		case 'restart':
 			return respond(restartGame(code, token));
 		default:

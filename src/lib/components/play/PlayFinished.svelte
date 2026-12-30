@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Scoreboard from './Scoreboard.svelte';
 	import type { RoomView } from '#lib/data/game-room-types.js';
@@ -14,6 +15,21 @@
 	const winners = $derived(
 		view.players.filter((p) => p.score === (view.players[0]?.score ?? 0) && p.score > 0)
 	);
+	onMount(() => {
+		if (!winners.some((p) => p.id === view.you.id)) return;
+		let disposed = false;
+		let stop: (() => void) | undefined;
+		const url = '/quiz-tv/fireworks.js';
+		void import(/* @vite-ignore */ url)
+			.then((module) => {
+				if (!disposed) stop = module.fireworks();
+			})
+			.catch(() => {});
+		return () => {
+			disposed = true;
+			stop?.();
+		};
+	});
 </script>
 
 <div class="space-y-6">
@@ -21,7 +37,7 @@
 		<p class="text-sm text-muted-foreground">{view.quizTitle}</p>
 		<h1 class="mt-1 text-2xl font-semibold">
 			{#if winners.length === 1}
-				Победил {winners[0].name}
+				Поздравляем с победой, {winners[0].name}!
 			{:else if winners.length > 1}
 				Ничья: {winners.map((p) => p.name).join(', ')}
 			{:else}

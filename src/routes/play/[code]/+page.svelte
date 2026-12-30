@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { createWakeLock } from '#lib/client/wakeLock.js';
 	import Button from '#lib/components/ui/Button.svelte';
+	import HostScreen from '#lib/components/play/HostScreen.svelte';
 	import PlayLobby from '#lib/components/play/PlayLobby.svelte';
 	import PlayQuestion from '#lib/components/play/PlayQuestion.svelte';
 	import PlayFinished from '#lib/components/play/PlayFinished.svelte';
@@ -190,12 +191,15 @@
 				{#if error}
 					<p class="text-sm text-destructive" role="alert">{error}</p>
 				{/if}
-				<Button type="submit" disabled={busy || !name.trim()} class="w-full">Войти в комнату</Button
-				>
+				<Button type="submit" disabled={busy || !name.trim()} class="w-full">
+					Войти в комнату
+				</Button>
 			{/if}
 		</form>
 	{:else if !view}
 		<p class="text-center text-muted-foreground">Подключаемся…</p>
+	{:else if view.you.moderatorOnly && view.you.screenKey}
+		<HostScreen {view} {busy} {offline} {error} {send} />
 	{:else}
 		{#if offline}
 			<p class="mb-4 rounded-lg bg-muted px-4 py-2 text-center text-sm" role="status">
@@ -211,8 +215,10 @@
 				href={`/play/${data.code}/tv#${view.you.screenKey}`}
 				target="_blank"
 				rel="noopener noreferrer"
-				class="mb-3 inline-block font-semibold text-primary underline">Открыть экран ТВ</a
+				class="mb-3 inline-block font-semibold text-primary underline"
 			>
+				Открыть экран ТВ
+			</a>
 		{/if}
 		{#if view.phase === 'lobby'}
 			<PlayLobby {view} {shareUrl} {busy} onstart={() => send({ type: 'start' })} />
@@ -229,10 +235,25 @@
 				onpause={() => send({ type: 'pause' })}
 			/>
 		{/if}
-		{#if view.presentation && view.you.isHost && view.phase === 'reveal' && !view.paused}
-			<Button onclick={() => send({ type: 'next' })} disabled={busy} class="mt-4 w-full">
-				{view.index + 1 === view.total ? 'Показать итоги' : 'Следующий вопрос'}
-			</Button>
+		{#if view.readiness}
+			{@const vote = view.readiness}
+			{@const ready = vote.ready.includes(view.you.id)}
+			<div class="sticky bottom-0 bg-card p-3 text-center shadow-lg">
+				<p class="mb-2 text-sm" aria-live="polite">
+					Готовы {vote.ready.length} из {vote.active.length}
+				</p>
+				<Button
+					onclick={() => send({ type: 'next', roundId: vote.roundId })}
+					disabled={busy || offline || ready}
+					class="w-full"
+				>
+					{ready
+						? '✓ Ждём остальных'
+						: view.index + 1 === view.total
+							? 'Показать итоги'
+							: 'Следующий вопрос'}
+				</Button>
+			</div>
 		{/if}
 		{#if view.paused}
 			<PausedScreen isHost={view.you.isHost} {busy} onresume={() => send({ type: 'resume' })} />
