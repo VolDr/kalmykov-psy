@@ -991,6 +991,7 @@ export type GameQuestion =
 			correct: number;
 			// Картинка к вопросу: https-ссылка или путь от корня сайта (необязательно)
 			image?: string;
+			answerImage?: string;
 			audio?: string;
 			// Пояснение, которое показывается после закрытия вопроса (необязательно)
 			explanation?: string;
@@ -1004,6 +1005,7 @@ export type GameQuestion =
 			correct: number[];
 			// Картинка к вопросу: https-ссылка или путь от корня сайта (необязательно)
 			image?: string;
+			answerImage?: string;
 			audio?: string;
 			// Пояснение, которое показывается после закрытия вопроса (необязательно)
 			explanation?: string;
@@ -1016,6 +1018,7 @@ export type GameQuestion =
 			answers: string[];
 			// Картинка к вопросу: https-ссылка или путь от корня сайта (необязательно)
 			image?: string;
+			answerImage?: string;
 			audio?: string;
 			// Пояснение, которое показывается после закрытия вопроса (необязательно)
 			explanation?: string;

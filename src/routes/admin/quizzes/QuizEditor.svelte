@@ -74,6 +74,14 @@
 	onattach={(i, image) => (draft.questions[i].image = image)}
 />
 <BulkAudio
+	answers
+	images
+	questions={draft.questions}
+	locked={uploads > 0 || submitting}
+	onbusy={(delta) => (uploads += delta)}
+	onattach={(i, image) => (draft.questions[i].answerImage = image)}
+/>
+<BulkAudio
 	questions={draft.questions}
 	locked={uploads > 0 || submitting}
 	onbusy={(delta) => (uploads += delta)}

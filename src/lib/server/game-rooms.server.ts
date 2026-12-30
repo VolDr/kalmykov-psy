@@ -224,6 +224,7 @@ export function viewFor(room: Room, viewer: Player): RoomView {
 				: null,
 		correctOptions: revealed && !hide && question?.type === 'multi' ? question.correct : null,
 		counts,
+		...(revealed && !hide && question?.answerImage && { answerImage: question.answerImage }),
 		explanation: revealed && !hide ? (question?.explanation ?? null) : null,
 		correctAnswers: revealed && !hide && question?.type === 'text' ? question.answers : null,
 		players,
@@ -714,6 +715,8 @@ function captureRound(room: Room): ScreenRound {
 	return {
 		index: room.index,
 		text: q.text,
+		...(q.answerImage && { answerImage: q.answerImage }),
+		...(q.explanation && { explanation: q.explanation }),
 		key,
 		answers: contestants(room).map(({ id, name, answer }) => ({
 			id,

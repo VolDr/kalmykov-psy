@@ -58,6 +58,7 @@ export interface RoomView {
 	correctOptions: number[] | null;
 	/** Пояснение к вопросу — только на reveal, до этого не отдаётся */
 	explanation: string | null;
+	answerImage?: string;
 	/** Засчитываемые ответы вопроса с вводом — только на reveal */
 	correctAnswers: string[] | null;
 	players: PlayerView[];

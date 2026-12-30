@@ -208,6 +208,18 @@ function show(message) {
 let pageTimer;
 function roundDetails(parent, round, paginate = false) {
 	parent.append(el('p', 'Правильный ответ: ' + round.key.join(' / '), 'pill'));
+	if (round.answerImage || round.explanation) {
+		const details = el('div', '', 'solution');
+		if (round.answerImage) {
+			const img = el('img');
+			img.alt = 'Иллюстрация к правильному ответу';
+			img.referrerPolicy = 'no-referrer';
+			img.src = round.answerImage;
+			details.append(img);
+		}
+		if (round.explanation) details.append(el('p', round.explanation));
+		parent.append(details);
+	}
 	parent.append(el('h2', 'Кто что ответил'));
 	const rows = el('ul', '', 'rows');
 	const numPages = paginate ? Math.ceil(round.answers.length / 4) : 1;
@@ -411,7 +423,7 @@ function display(s, force = false) {
 			updateClock();
 		} else meta.append(el('span', 'Ответы раунда'));
 		stage.append(meta, el('h1', s.question.text));
-		if (s.question.image) {
+		if (s.question.image && !(s.round && s.round.answerImage)) {
 			const image = el('img');
 			image.alt = 'Иллюстрация к вопросу';
 			image.src = s.question.image;

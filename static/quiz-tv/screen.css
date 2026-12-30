@@ -256,3 +256,19 @@ select {
 		grid-template-columns: repeat(4, 1fr);
 	}
 }
+
+.solution {
+	display: flex;
+	align-items: center;
+	font-size: 0.84rem;
+	white-space: pre-line;
+}
+.solution img {
+	max-height: 27vh;
+	margin-right: 1em;
+	min-width: 0;
+}
+.solution img:only-child {
+	max-width: 100%;
+	margin-inline: auto;
+}

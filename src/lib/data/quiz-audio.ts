@@ -6,9 +6,9 @@ export function audioIssue(file: Pick<File, 'name' | 'size'>) {
 }
 export function mediaPlan<T extends Pick<File, 'name' | 'size'>>(
 	files: T[],
-	questions: { text: string; audio?: string; image?: string }[],
+	questions: { text: string; audio?: string; image?: string; answerImage?: string }[],
 	replace: boolean,
-	field: 'audio' | 'image' = 'audio'
+	field: 'audio' | 'image' | 'answerImage' = 'audio'
 ) {
 	const rows = files.map((file) => {
 		const match = /^(\d+)(?=$|[\s_.–—-])/.exec(file.name.replace(/\.mp3$/i, '').trim());
@@ -18,7 +18,7 @@ export function mediaPlan<T extends Pick<File, 'name' | 'size'>>(
 		.map(({ file, number }) => {
 			const q = questions[number - 1];
 			const issue =
-				(field === 'image' ? imageIssue(file) : audioIssue(file)) ||
+				(field !== 'audio' ? imageIssue(file) : audioIssue(file)) ||
 				(!number
 					? 'Нет номера вопроса'
 					: !q
@@ -26,7 +26,7 @@ export function mediaPlan<T extends Pick<File, 'name' | 'size'>>(
 						: rows.some((other) => other.file !== file && other.number === number)
 							? 'Повтор номера'
 							: q[field] && !replace
-								? field === 'image'
+								? field !== 'audio'
 									? 'Уже есть картинка'
 									: 'Уже есть запись'
 								: '');

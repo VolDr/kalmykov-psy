@@ -28,11 +28,10 @@
 	);
 
 	// Предпросмотр показываем, только если ссылка подходит (иначе сохранение всё равно откажет)
-	const previewUrl = $derived.by(() => {
-		const url = parseImageUrl(question.image);
+	function previewUrl(value?: string) {
+		const url = parseImageUrl(value);
 		return typeof url === 'string' ? url : null;
-	});
-
+	}
 	const KINDS: { value: Kind; label: string }[] = [
 		{ value: 'choice', label: 'Один верный' },
 		{ value: 'multi', label: 'Несколько верных' },
@@ -47,11 +46,19 @@
 		const firstRight = q.type === 'multi' ? (q.correct[0] ?? 0) : q.type === 'text' ? 0 : q.correct;
 
 		// Картинка и пояснение принадлежат вопросу, а не его типу — при смене типа остаются
-		const { image, audio, explanation } = q;
+		const { image, answerImage, audio, explanation } = q;
 
 		if (next === 'text') {
 			const right = q.type === 'text' ? '' : options[firstRight]?.trim();
-			question = { type: 'text', text: q.text, answers: [right || ''], image, audio, explanation };
+			question = {
+				type: 'text',
+				text: q.text,
+				answers: [right || ''],
+				image,
+				answerImage,
+				audio,
+				explanation
+			};
 		} else if (next === 'multi') {
 			question = {
 				type: 'multi',
@@ -59,11 +66,20 @@
 				options,
 				correct: [firstRight],
 				image,
+				answerImage,
 				audio,
 				explanation
 			};
 		} else {
-			question = { text: q.text, options, correct: firstRight, image, audio, explanation };
+			question = {
+				text: q.text,
+				options,
+				correct: firstRight,
+				image,
+				answerImage,
+				audio,
+				explanation
+			};
 		}
 	}
 
@@ -103,19 +119,19 @@
 		if (question.type === 'text' && question.answers.length > 1) question.answers.splice(k, 1);
 	}
 	let uploading = $state(false);
-	let imageError = $state('');
-	async function picture(input: HTMLInputElement) {
+	let imageError = $state({ image: '', answerImage: '' });
+	async function picture(input: HTMLInputElement, field: 'image' | 'answerImage') {
 		const file = input.files?.[0];
 		input.value = '';
 		if (!file || uploading) return;
 		const target = question;
-		imageError = '';
+		imageError[field] = '';
 		uploading = true;
 		onupload(1);
 		try {
-			target.image = await uploadImage(file);
+			target[field] = await uploadImage(file);
 		} catch (e) {
-			imageError = e instanceof Error ? e.message : 'Ошибка загрузки';
+			imageError[field] = e instanceof Error ? e.message : 'Ошибка загрузки';
 		} finally {
 			uploading = false;
 			onupload(-1);
@@ -142,6 +158,48 @@
 		}
 	}
 </script>
+
+{#snippet imagePicker(field: 'image' | 'answerImage')}
+	{@const preview = previewUrl(question[field])}
+	<div class="space-y-2">
+		<label class="block text-sm font-medium">
+			{field === 'image' ? 'Картинка к вопросу' : 'Картинка при раскрытии ответа'} · JPG, PNG или WebP
+			до 12 МБ
+			<input
+				class="block"
+				type="file"
+				accept=".jpg,.jpeg,.png,.webp"
+				disabled={uploading}
+				onchange={(event) => picture(event.currentTarget, field)}
+			/>
+		</label>
+		{#if imageError[field]}<p class="text-red-600" role="alert">{imageError[field]}</p>{/if}
+		<input
+			type="text"
+			inputmode="url"
+			bind:value={question[field]}
+			maxlength={MAX_IMAGE_URL}
+			placeholder="Ссылка на картинку (необязательно): https://… или /путь/к/файлу.webp"
+			aria-label="Ссылка на картинку {field === 'image' ? 'к вопросу' : 'к ответу'} {index + 1}"
+			class="w-full rounded-md border-gray-300 text-sm"
+		/>
+		{#if question[field]}<button
+				type="button"
+				class="text-sm text-red-700 underline"
+				onclick={() => delete question[field]}
+			>
+				Убрать картинку
+			</button>{/if}
+		{#if preview}
+			<img
+				src={preview}
+				alt="Предпросмотр картинки {field === 'image' ? 'к вопросу' : 'к ответу'} {index + 1}"
+				referrerpolicy="no-referrer"
+				class="max-h-32 rounded-md border bg-gray-50 object-contain"
+			/>
+		{/if}
+	</div>
+{/snippet}
 
 <fieldset class="space-y-3 rounded-lg border bg-white p-4">
 	<legend class="px-2 text-sm font-medium">Вопрос {index + 1}</legend>
@@ -178,43 +236,7 @@
 			<p>Запись включится вместе с таймером. Сохраните викторину после изменений.</p>
 		{/if}
 	</div>
-	<div class="space-y-2">
-		<label class="block text-sm font-medium">
-			Картинка · JPG, PNG или WebP до 12 МБ
-			<input
-				class="block"
-				type="file"
-				accept=".jpg,.jpeg,.png,.webp"
-				disabled={uploading}
-				onchange={(event) => picture(event.currentTarget)}
-			/>
-		</label>
-		{#if imageError}<p class="text-red-600" role="alert">{imageError}</p>{/if}
-		<input
-			type="text"
-			inputmode="url"
-			bind:value={question.image}
-			maxlength={MAX_IMAGE_URL}
-			placeholder="Ссылка на картинку (необязательно): https://… или /путь/к/файлу.webp"
-			aria-label="Ссылка на картинку к вопросу {index + 1}"
-			class="w-full rounded-md border-gray-300 text-sm"
-		/>
-		{#if question.image}<button
-				type="button"
-				class="text-sm text-red-700 underline"
-				onclick={() => delete question.image}
-			>
-				Убрать картинку
-			</button>{/if}
-		{#if previewUrl}
-			<img
-				src={previewUrl}
-				alt="Предпросмотр картинки к вопросу {index + 1}"
-				referrerpolicy="no-referrer"
-				class="max-h-32 rounded-md border bg-gray-50 object-contain"
-			/>
-		{/if}
-	</div>
+	{@render imagePicker('image')}
 
 	<div
 		class="flex flex-wrap gap-x-4 gap-y-1 text-sm"
@@ -324,6 +346,7 @@
 			class="w-full rounded-md border-gray-300 text-sm"></textarea>
 	</label>
 
+	{@render imagePicker('answerImage')}
 	<div class="flex flex-wrap gap-4 text-sm">
 		{#if question.type === 'text'}
 			<button

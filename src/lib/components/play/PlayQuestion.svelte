@@ -135,10 +135,16 @@
 		{/if}
 	</p>
 
-	{#if revealed && view.explanation}
+	{#if revealed && (view.explanation || view.answerImage)}
 		<div class="rounded-xl bg-muted px-4 py-3">
 			<p class="text-sm font-medium text-muted-foreground">Пояснение</p>
-			<p class="mt-1 whitespace-pre-line">{view.explanation}</p>
+			{#if view.answerImage}<img
+					class="mx-auto mt-2 max-h-[42vh] max-w-full rounded-lg object-contain"
+					src={view.answerImage}
+					alt="Иллюстрация к правильному ответу"
+					referrerpolicy="no-referrer"
+				/>{/if}
+			{#if view.explanation}<p class="mt-1 whitespace-pre-line">{view.explanation}</p>{/if}
 		</div>
 	{/if}
 

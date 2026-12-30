@@ -178,6 +178,9 @@ function parseQuestion(raw: unknown, n: number): GameQuestion | string {
 		(typeof audio !== 'string' || !/^\/quiz-audio\/[a-f0-9]{64}\.mp3$/.test(audio))
 	)
 		return at + 'Загрузите MP3 через редактор вопроса';
+	const answerImage = parseImageUrl(raw.answerImage);
+	if (typeof answerImage === 'object')
+		return at + 'Картинка ответа — ' + answerImage.error.replace('"image"', '"answerImage"');
 	const image = parseImageUrl(raw.image);
 	if (typeof image === 'object') return `${at}${image.error}`;
 
@@ -190,6 +193,7 @@ function parseQuestion(raw: unknown, n: number): GameQuestion | string {
 		...question,
 		...(typeof audio === 'string' && audio && { audio }),
 		...(image && { image }),
+		...(answerImage && { answerImage }),
 		...(explanation && { explanation })
 	};
 }

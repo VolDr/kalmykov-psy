@@ -4,12 +4,14 @@
 	import type { GameQuestion } from '../../../db/schema';
 	let {
 		images = false,
+		answers = false,
 		questions,
 		locked,
 		onbusy,
 		onattach
 	}: {
 		images?: boolean;
+		answers?: boolean;
 		questions: GameQuestion[];
 		locked: boolean;
 		onbusy: (delta: number) => void;
@@ -25,7 +27,9 @@
 		return () => URL.revokeObjectURL(url);
 	}
 	let failures = $state<Record<string, string>>({});
-	const rows = $derived(mediaPlan(files, questions, replace, images ? 'image' : 'audio'));
+	const rows = $derived(
+		mediaPlan(files, questions, replace, answers ? 'answerImage' : images ? 'image' : 'audio')
+	);
 	const pending = $derived(rows.filter((r) => !r.issue));
 	async function upload() {
 		if (locked || busy || !pending.length) return;
@@ -63,7 +67,7 @@
 
 <details class="mb-6 rounded-xl border p-4">
 	<summary class="cursor-pointer font-semibold">
-		Загрузить {images ? 'картинки' : 'озвучку'} пакетом
+		Загрузить {answers ? 'картинки к ответам' : images ? 'картинки к вопросам' : 'озвучку'} пакетом
 	</summary>
 	<p class="my-3 text-sm">
 		{#if images}Выберите JPG, PNG или WebP до 12 МБ каждый. Номер в начале имени соответствует
@@ -72,7 +76,11 @@
 			соответствует порядку вопросов. Например, 01.mp3 и 03 — Столица.mp3. Пропуски допустимы.{/if}
 	</p>
 	<input
-		aria-label={images ? 'Выбрать картинки вопросов' : 'Выбрать записи вопросов'}
+		aria-label={answers
+			? 'Выбрать картинки ответов'
+			: images
+				? 'Выбрать картинки вопросов'
+				: 'Выбрать записи вопросов'}
 		type="file"
 		multiple
 		accept={images ? '.jpg,.jpeg,.png,.webp' : '.mp3,audio/mpeg'}

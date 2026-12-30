@@ -60,3 +60,18 @@ it('хранит один экземпляр и читает только лок
 		await rm(directory, { recursive: true, force: true });
 	}
 });
+it('пакет ответов не заменяет картинки вопросов', () => {
+	const rows = mediaPlan(
+		[
+			{ name: '1.png', size: 5 },
+			{ name: '02.jpg', size: 9 }
+		],
+		[
+			{ text: 'A', image: '/q.webp' },
+			{ text: 'B', answerImage: '/a.webp' }
+		],
+		false,
+		'answerImage'
+	);
+	expect(rows.filter((r) => !r.issue).map((r) => r.number)).toEqual([1]);
+});

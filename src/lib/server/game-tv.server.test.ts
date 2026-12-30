@@ -21,6 +21,7 @@ const fixture = {
 	questions: [
 		{
 			text: 'Один?',
+			answerImage: '/solution.webp',
 			audio: '/quiz-audio/' + 'a'.repeat(64) + '.mp3',
 			options: ['А', 'Б'],
 			correct: 1
@@ -137,6 +138,27 @@ describe('room presentations', () => {
 		expect(tv().history).toEqual([]);
 	});
 
+	it('иллюстрация ответа скрыта до раскрытия, на паузе и в следующем раунде', () => {
+		const { host, code, monitor, add } = room();
+		const token = add('A');
+		const tv = () => screenView(code, monitor.host.you.screenKey!)!;
+		const hidden = () => expect(JSON.stringify([monitor.A, tv()])).not.toContain('/solution.webp');
+		startGame(code, host);
+		hidden();
+		vi.advanceTimersByTime(3000);
+		hidden();
+		submitAnswer(code, token, { option: 1 });
+		expect(monitor.A.answerImage).toBe('/solution.webp');
+		expect(tv().round?.answerImage).toBe('/solution.webp');
+		pauseGame(code, host);
+		hidden();
+		resumeGame(code, host);
+		expect(monitor.A.answerImage).toBe('/solution.webp');
+		advancePresentedRound(code, token, monitor.A.readiness!.roundId);
+		hidden();
+		vi.advanceTimersByTime(3000);
+		hidden();
+	});
 	function revealPair() {
 		const x = room(),
 			{ code, host, monitor, add } = x;

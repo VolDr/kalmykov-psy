@@ -192,3 +192,10 @@ describe('parseQuizJson', () => {
 		expect(bad('я'.repeat(600)).ok).toBe(true);
 	});
 });
+it('отдельная картинка ответа без пояснения и проверка ссылок', () => {
+	const input = { ...q, image: '/q.webp', answerImage: '/a.webp' };
+	expect(parseQuizJson(JSON.stringify([input]))).toMatchObject({ ok: true, questions: [input] });
+	expect(
+		parseQuizJson(JSON.stringify([{ ...input, answerImage: 'http://example.org/a.png' }])).ok
+	).toBe(false);
+});

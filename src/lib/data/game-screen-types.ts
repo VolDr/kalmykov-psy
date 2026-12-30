@@ -4,6 +4,8 @@ export interface ScreenRound {
 	index: number;
 	text: string;
 	key: string[];
+	answerImage?: string;
+	explanation?: string;
 	answers: { id: string; name: string; selected: string[] }[];
 }
 
