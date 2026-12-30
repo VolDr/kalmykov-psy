@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { uploadImage } from '#lib/data/quiz-image.js';
 	import { audioIssue, uploadVoice } from '#lib/data/quiz-audio.js';
 	import type { GameQuestion } from '../../../db/schema';
 	import {
@@ -102,6 +103,24 @@
 		if (question.type === 'text' && question.answers.length > 1) question.answers.splice(k, 1);
 	}
 	let uploading = $state(false);
+	let imageError = $state('');
+	async function picture(input: HTMLInputElement) {
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file || uploading) return;
+		const target = question;
+		imageError = '';
+		uploading = true;
+		onupload(1);
+		try {
+			target.image = await uploadImage(file);
+		} catch (e) {
+			imageError = e instanceof Error ? e.message : 'Ошибка загрузки';
+		} finally {
+			uploading = false;
+			onupload(-1);
+		}
+	}
 	let audioError = $state('');
 	async function upload(input: HTMLInputElement) {
 		const file = input.files?.[0];
@@ -160,14 +179,33 @@
 		{/if}
 	</div>
 	<div class="space-y-2">
+		<label class="block text-sm font-medium">
+			Картинка · JPG, PNG или WebP до 12 МБ
+			<input
+				class="block"
+				type="file"
+				accept=".jpg,.jpeg,.png,.webp"
+				disabled={uploading}
+				onchange={(event) => picture(event.currentTarget)}
+			/>
+		</label>
+		{#if imageError}<p class="text-red-600" role="alert">{imageError}</p>{/if}
 		<input
-			type="url"
+			type="text"
+			inputmode="url"
 			bind:value={question.image}
 			maxlength={MAX_IMAGE_URL}
 			placeholder="Ссылка на картинку (необязательно): https://… или /путь/к/файлу.webp"
 			aria-label="Ссылка на картинку к вопросу {index + 1}"
 			class="w-full rounded-md border-gray-300 text-sm"
 		/>
+		{#if question.image}<button
+				type="button"
+				class="text-sm text-red-700 underline"
+				onclick={() => delete question.image}
+			>
+				Убрать картинку
+			</button>{/if}
 		{#if previewUrl}
 			<img
 				src={previewUrl}

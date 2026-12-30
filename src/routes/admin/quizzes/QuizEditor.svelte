@@ -67,6 +67,13 @@
 </script>
 
 <BulkAudio
+	images
+	questions={draft.questions}
+	locked={uploads > 0 || submitting}
+	onbusy={(delta) => (uploads += delta)}
+	onattach={(i, image) => (draft.questions[i].image = image)}
+/>
+<BulkAudio
 	questions={draft.questions}
 	locked={uploads > 0 || submitting}
 	onbusy={(delta) => (uploads += delta)}
@@ -165,6 +172,6 @@
 		disabled={submitting || uploads > 0}
 		class="cursor-pointer rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
 	>
-		{uploads ? 'Загружаем озвучку…' : 'Сохранить'}
+		{uploads ? 'Загружаем файлы…' : 'Сохранить'}
 	</button>
 </form>

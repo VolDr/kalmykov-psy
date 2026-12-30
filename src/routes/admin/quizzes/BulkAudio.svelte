@@ -1,12 +1,15 @@
 <script lang="ts">
-	import { audioPlan, uploadVoice } from '#lib/data/quiz-audio.js';
+	import { uploadImage } from '#lib/data/quiz-image.js';
+	import { mediaPlan, uploadVoice } from '#lib/data/quiz-audio.js';
 	import type { GameQuestion } from '../../../db/schema';
 	let {
+		images = false,
 		questions,
 		locked,
 		onbusy,
 		onattach
 	}: {
+		images?: boolean;
 		questions: GameQuestion[];
 		locked: boolean;
 		onbusy: (delta: number) => void;
@@ -16,8 +19,13 @@
 		replace = $state(false),
 		busy = $state(false),
 		progress = $state('');
+	function preview(node: HTMLImageElement, file: File) {
+		const url = URL.createObjectURL(file);
+		node.src = url;
+		return () => URL.revokeObjectURL(url);
+	}
 	let failures = $state<Record<string, string>>({});
-	const rows = $derived(audioPlan(files, questions, replace));
+	const rows = $derived(mediaPlan(files, questions, replace, images ? 'image' : 'audio'));
 	const pending = $derived(rows.filter((r) => !r.issue));
 	async function upload() {
 		if (locked || busy || !pending.length) return;
@@ -30,7 +38,7 @@
 			for (const [index, row] of batch.entries()) {
 				progress = 'Загружаем ' + (index + 1) + ' из ' + batch.length;
 				try {
-					const path = await uploadVoice(row.file);
+					const path = await (images ? uploadImage : uploadVoice)(row.file);
 					onattach(row.number - 1, path);
 					done.add(row.file);
 				} catch (e) {
@@ -45,7 +53,7 @@
 				batch.length +
 				'. ' +
 				(done.size ? 'Сохраните викторину.' : 'Проверьте файлы.');
-			replace = false;
+			if (done.size === batch.length) replace = false;
 		} finally {
 			busy = false;
 			onbusy(-1);
@@ -54,16 +62,20 @@
 </script>
 
 <details class="mb-6 rounded-xl border p-4">
-	<summary class="cursor-pointer font-semibold">Загрузить озвучку пакетом</summary>
+	<summary class="cursor-pointer font-semibold">
+		Загрузить {images ? 'картинки' : 'озвучку'} пакетом
+	</summary>
 	<p class="my-3 text-sm">
-		Выберите MP3 до 480 КБ каждый. Номер в начале имени соответствует порядку вопросов. Например,
-		01.mp3 и 03 — Столица.mp3. Пропуски допустимы.
+		{#if images}Выберите JPG, PNG или WebP до 12 МБ каждый. Номер в начале имени соответствует
+			порядку вопросов. Например, 01.jpg и 03 — Столица.png. Пропуски допустимы. Картинки
+			автоматически сжимаются до WebP.{:else}Выберите MP3 до 480 КБ каждый. Номер в начале имени
+			соответствует порядку вопросов. Например, 01.mp3 и 03 — Столица.mp3. Пропуски допустимы.{/if}
 	</p>
 	<input
-		aria-label="Выбрать записи вопросов"
+		aria-label={images ? 'Выбрать картинки вопросов' : 'Выбрать записи вопросов'}
 		type="file"
 		multiple
-		accept=".mp3,audio/mpeg"
+		accept={images ? '.jpg,.jpeg,.png,.webp' : '.mp3,audio/mpeg'}
 		disabled={locked}
 		onchange={(e) => {
 			files = Array.from(e.currentTarget.files || []);
@@ -75,16 +87,25 @@
 	/>
 	{#if files.length}
 		<label class="my-3 block">
-			<input type="checkbox" bind:checked={replace} disabled={locked} /> Заменить существующие записи
+			<input type="checkbox" bind:checked={replace} disabled={locked} /> Заменить существующие {images
+				? 'картинки'
+				: 'записи'}
 			для выбранных номеров
 		</label>
 		<div class="max-h-80 overflow-auto">
 			<table class="w-full text-left text-sm">
 				<thead><tr><th>Файл</th><th>Вопрос</th><th>Действие</th></tr></thead>
 				<tbody>
-					{#each rows as row}
+					{#each rows as row (row.file)}
 						<tr class="border-t">
-							<td class="py-2">{row.file.name}</td><td>
+							<td class="py-2">
+								{#if images}<img
+										{@attach (node) => preview(node, row.file)}
+										alt={row.file.name}
+										loading="lazy"
+										class="h-16 w-24 rounded object-contain"
+									/>{/if}{row.file.name}
+							</td><td>
 								{row.number ? row.number + '. ' : ''}{row.text}
 							</td>
 							<td>
