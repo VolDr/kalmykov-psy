@@ -2,6 +2,7 @@ import { encode } from './uqr.js';
 import { fireworks } from './fireworks.js';
 let audio,
 	enabled = false,
+	voiceEnabled = false,
 	lastTone = '',
 	stopShow;
 // В Chromium 79 на webOS ещё нет replaceChildren.
@@ -11,37 +12,34 @@ if (!Element.prototype.replaceChildren)
 		this.append(...children);
 	};
 const embedded = window.parent !== window;
-const soundButton = document.createElement('button');
-soundButton.className = 'sound';
-function setSound(on) {
-	enabled = on;
-	if (!on) {
-		silence();
-		pauseVoice();
-	}
-	if (on) {
+const clips = new Map();
+const effectsButton = document.createElement('button');
+const voiceButton = document.createElement('button');
+function setSound(effects, voice) {
+	enabled = effects;
+	voiceEnabled = voice;
+	if (!effects) silence();
+	if (!voice) pauseVoice();
+	if (effects || voice) {
 		try {
 			if (!audio) {
 				audio = new AudioContext();
 				preload(audio);
 			}
-			audio
-				.resume()
-				.then(() => syncVoice(state))
-				.catch(() => {});
+			audio.resume().then(() => syncVoice(state)).catch(() => {});
 		} catch {
-			enabled = false;
+			enabled = voiceEnabled = false;
 		}
 	}
-	soundButton.textContent = enabled ? 'Выключить звук' : 'Включить звук';
+	effectsButton.textContent = 'Эффекты ' + (enabled ? 'вкл.' : 'выкл.');
+	voiceButton.textContent = 'Голос ' + (voiceEnabled ? 'вкл.' : 'выкл.');
+	effectsButton.setAttribute('aria-pressed', String(enabled));
+	voiceButton.setAttribute('aria-pressed', String(voiceEnabled));
 }
-window.addEventListener('quiz-sound', (e) => setSound(e.detail));
-if (!embedded) {
-	setSound(false);
-	soundButton.onclick = () => setSound(!enabled);
-	document.body.append(soundButton);
-}
-const clips = new Map();
+window.addEventListener('quiz-sound', ({ detail }) => {
+	if (typeof detail === 'boolean') setSound(detail, detail);
+	else setSound(detail.effects, detail.voice);
+});
 let playing;
 function preload(context) {
 	for (const name of ['start', 'tick', 'count', 'reveal', 'win']) {
@@ -273,7 +271,7 @@ function syncVoice(s) {
 		narration = null;
 		return;
 	}
-	if (s.paused || !enabled) {
+	if (s.paused || !voiceEnabled) {
 		pauseVoice();
 		return;
 	}
@@ -502,4 +500,14 @@ else {
 			poll();
 		}
 	});
+}
+
+if (!embedded) {
+	const controls = document.createElement('div');
+	controls.className = 'sound';
+	setSound(false, false);
+	effectsButton.onclick = () => setSound(!enabled, voiceEnabled);
+	voiceButton.onclick = () => setSound(enabled, !voiceEnabled);
+	controls.append(effectsButton, ' ', voiceButton);
+	document.body.append(controls);
 }
