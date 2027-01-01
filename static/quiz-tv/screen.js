@@ -422,10 +422,15 @@ function display(s, force = false) {
 			meta.append(timer);
 			updateClock();
 		} else meta.append(el('span', 'Ответы раунда'));
-		stage.append(meta, el('h1', s.question.text));
+		const length = s.question.text.length;
+		const heading = el('h1', s.question.text);
+		if (length > 150) heading.className = 'extra-long';
+		else if (length > 85) heading.className = 'long';
+		stage.append(meta, heading);
 		if (s.question.image && !(s.round && s.round.answerImage)) {
 			const image = el('img');
 			image.alt = 'Иллюстрация к вопросу';
+			image.onload = fitQuestion;
 			image.src = s.question.image;
 			stage.append(image);
 		}
@@ -447,8 +452,15 @@ function display(s, force = false) {
 			if (s.question.kind === 'multi')
 				stage.append(el('p', 'Можно отметить несколько вариантов.', 'muted'));
 		}
+		fitQuestion();
 	}
 }
+function fitQuestion() {
+	if (!stage.classList.contains('question')) return;
+	stage.classList.remove('compact');
+	if (stage.offsetHeight > window.innerHeight + 1) stage.classList.add('compact');
+}
+window.addEventListener('resize', fitQuestion);
 async function poll() {
 	const n = ++serial;
 	const controller = new AbortController();
