@@ -3,12 +3,14 @@ const menu = document.querySelector('main'),
 	frame = document.querySelector('iframe'),
 	bar = document.querySelector('footer');
 const action = document.querySelector('#action'),
+	voice = document.querySelector('#voice'),
 	sound = document.querySelector('#sound'),
 	statusLine = document.querySelector('aside');
 let base,
 	view,
 	busy = false,
 	enabled = true,
+	voiceEnabled = true,
 	loaded = false,
 	events,
 	last = 0;
@@ -34,12 +36,17 @@ document.addEventListener('keydown', (e) => {
 	}
 });
 function sync() {
-	if (loaded) frame.contentWindow.dispatchEvent(new CustomEvent('quiz-sound', { detail: enabled }));
+	if (loaded) frame.contentWindow.dispatchEvent(new CustomEvent('quiz-sound', { detail: { effects: enabled, voice: voiceEnabled } }));
 }
+voice.onclick = () => {
+	voiceEnabled = !voiceEnabled;
+	sync();
+	voice.textContent = voiceEnabled ? 'Голос вкл.' : 'Голос выкл.';
+};
 sound.onclick = () => {
 	enabled = !enabled;
 	sync();
-	sound.textContent = enabled ? 'Звук вкл.' : 'Звук выкл.';
+	sound.textContent = enabled ? 'Эффекты вкл.' : 'Эффекты выкл.';
 };
 document.querySelector('#back').onclick = () => location.reload();
 frame.onload = () => {

@@ -8,6 +8,7 @@ import {
 	startGame,
 	submitAnswer,
 	screenView,
+	reportVoice,
 	advancePresentedRound,
 	pauseGame,
 	resumeGame,
@@ -46,6 +47,40 @@ function room(present = true) {
 	return { code, host, monitor, add, leave };
 }
 describe('room presentations', () => {
+	it.each(['done', 'mute', 'offline', 'pause', 'off'])('озвучка и общий таймер: %s', (mode) => {
+		const { code, host, monitor, add } = room();
+		const a = add('Аня');
+		add('Борис');
+		const key = monitor.host.you.screenKey!;
+		const tv = () => screenView(code, key)!;
+		const report = (enabled = true, done: string | null = null) =>
+			reportVoice(code, key, 'a'.repeat(24), enabled, done);
+		startGame(code, host);
+		vi.advanceTimersByTime(2800);
+		report(mode !== 'off');
+		vi.advanceTimersByTime(200);
+		if (mode !== 'off') {
+			const id = tv().reading!;
+			expect(id).toBeTruthy();
+			expect(monitor['Аня'].question?.text).toBe('Один?');
+			expect(submitAnswer(code, a, { option: 1 }).ok).toBe(false);
+			report(true, 'stale');
+			expect(tv().deadline).toBeNull();
+			if (mode === 'pause') {
+				pauseGame(code, host);
+				vi.advanceTimersByTime(5000);
+				report();
+				resumeGame(code, host);
+				expect(tv().reading).toBe(id);
+			}
+			if (mode === 'offline') vi.advanceTimersByTime(3000);
+			else report(mode !== 'mute', mode === 'mute' ? null : id);
+		}
+		expect(tv().deadline).toBe(Date.now() + 10000);
+		expect(monitor['Аня'].endsAt).toBe(tv().deadline);
+		expect(monitor['Борис'].endsAt).toBe(tv().deadline);
+		expect(submitAnswer(code, a, { option: 1 }).ok).toBe(true);
+	});
 	beforeEach(() => {
 		vi.useFakeTimers();
 		_resetForTest();

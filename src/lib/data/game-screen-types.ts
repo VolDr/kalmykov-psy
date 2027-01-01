@@ -17,6 +17,7 @@ export interface ScreenView {
 	index: number;
 	total: number;
 	question: (NonNullable<RoomView['question']> & { audio?: string }) | null;
+	reading?: string | null;
 	deadline: number | null;
 	duration: number;
 	readiness?: Readiness;

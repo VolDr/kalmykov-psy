@@ -1,4 +1,4 @@
-import { normalizeCode, screenView } from '#lib/server/game-rooms.server.js';
+import { normalizeCode, reportVoice, screenView } from '#lib/server/game-rooms.server.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = ({ params, request }) => {
@@ -15,4 +15,19 @@ export const GET: RequestHandler = ({ params, request }) => {
 			Vary: 'Authorization'
 		}
 	});
+};
+
+export const POST: RequestHandler = (event) => {
+	const h = event.request.headers;
+	const auth = h.get('authorization') ?? '';
+	if (auth.startsWith('Bearer ')) {
+		reportVoice(
+			normalizeCode(event.params.code),
+			auth.slice(7),
+			h.get('x-tv-id') ?? '',
+			h.get('x-voice') === 'on',
+			h.get('x-voice-done')
+		);
+	}
+	return GET(event);
 };

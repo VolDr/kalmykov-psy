@@ -81,6 +81,8 @@ interface Room {
 	hostId: string;
 	presentation?: {
 		moderatorId: string;
+		speaker?: { id: string; seen: number };
+		reading?: { id: string; until: number };
 		key: string;
 		history: ScreenRound[];
 		vote?: { id: string; ready: Set<string> };
@@ -327,6 +329,44 @@ function beginQuestion(room: Room) {
 	clearTimer(room);
 	room.startsAt = null;
 	room.phase = 'question';
+	const tv = room.presentation;
+	if (tv?.speaker && Date.now() - tv.speaker.seen < 2500 && room.questions[room.index].audio) {
+		room.endsAt = null;
+		tv.reading = { id: randomBytes(12).toString('hex'), until: Date.now() + 60000 };
+		watchVoice(room);
+		emit(room);
+		return;
+	}
+	openAnswers(room);
+}
+
+function watchVoice(room: Room) {
+	const tv = room.presentation;
+	if (!tv?.reading || room.paused) return;
+	const left = Math.min(tv.reading.until, (tv.speaker?.seen ?? 0) + 3000) - Date.now();
+	if (left <= 0) openAnswers(room);
+	else room.timer = setTimeout(() => watchVoice(room), left);
+}
+
+// Only the TV that registered playback can finish this particular reading.
+export function reportVoice(
+	code: string,
+	key: string,
+	id: string,
+	enabled: boolean,
+	done: string | null
+) {
+	const room = rooms.get(code);
+	const tv = room?.presentation;
+	if (!room || !tv || tv.key !== key || !/^[a-f0-9]{24}$/.test(id)) return;
+	if (tv.speaker && tv.speaker.id !== id && Date.now() - tv.speaker.seen < 3000) return;
+	tv.speaker = enabled ? { id, seen: Date.now() } : undefined;
+	if (tv.reading && !room.paused && (!enabled || done === tv.reading.id)) openAnswers(room);
+}
+
+function openAnswers(room: Room) {
+	clearTimer(room);
+	if (room.presentation) room.presentation.reading = undefined;
 	room.endsAt = Date.now() + room.timeLimitMs;
 	room.timer = setTimeout(() => reveal(room), room.timeLimitMs + ANSWER_GRACE_MS);
 	emit(room);
@@ -567,7 +607,7 @@ export function pauseGame(code: string, token: string | undefined): RoomResult {
 		room.phase === 'countdown'
 			? room.startsAt
 			: room.phase === 'question'
-				? room.endsAt
+				? (room.presentation?.reading?.until ?? room.endsAt)
 				: room.nextAt;
 	room.pausedRemainingMs = Math.max(0, (deadline ?? now) - now);
 	room.pausedAt = now;
@@ -586,7 +626,10 @@ export function resumeGame(code: string, token: string | undefined): RoomResult 
 	const now = Date.now();
 	const remaining = room.pausedRemainingMs;
 	room.paused = false;
-	if (room.phase === 'question') {
+	if (room.presentation?.reading) {
+		room.presentation.reading.until = now + remaining;
+		watchVoice(room);
+	} else if (room.phase === 'question') {
 		room.endsAt = now + remaining;
 		// Время пауз не должно влиять на очки за скорость: уже данные ответы сдвигаем вместе с дедлайном
 		for (const player of room.players.values()) {
@@ -754,6 +797,7 @@ export function screenView(code: string, key: string | null): ScreenView | null 
 		index,
 		total: room.questions.length,
 		now: Date.now(),
+		reading: room.presentation.reading?.id ?? null,
 		duration: phase === 'countdown' ? COUNTDOWN_MS : room.timeLimitMs,
 		readiness: readiness(room),
 		deadline: paused ? null : phase === 'question' ? room.endsAt : room.startsAt,

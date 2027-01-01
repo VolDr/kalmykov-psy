@@ -20,6 +20,7 @@ function setSound(effects, voice) {
 	voiceEnabled = voice;
 	if (!effects) silence();
 	if (!voice) pauseVoice();
+	if (state && state.reading && !voice) refreshVoice();
 	if (effects || voice) {
 		try {
 			if (!audio) {
@@ -266,7 +267,7 @@ function pauseVoice() {
 	narration.source = null;
 }
 function syncVoice(s) {
-	if (!s || s.phase !== 'question') {
+	if (!s || s.phase !== 'question' || (s.reading === null && s.deadline)) {
 		pauseVoice();
 		narration = null;
 		return;
@@ -277,9 +278,10 @@ function syncVoice(s) {
 	}
 	if (!audio || audio.state !== 'running' || !s.question || !s.question.audio) return;
 	const url = s.question.audio;
-	if (!narration || narration.index !== s.index || narration.url !== url) {
+	if (!narration || narration.reading !== s.reading || narration.index !== s.index || narration.url !== url) {
 		pauseVoice();
-		const item = { url, index: s.index, offset: 0 };
+		const item = { url, index: s.index, offset: 0, reading: s.reading };
+		const timeout = setTimeout(() => finishVoice(item), 5000);
 		narration = item;
 		fetch(url)
 			.then((res) => {
@@ -288,14 +290,14 @@ function syncVoice(s) {
 			})
 			.then((data) => audio.decodeAudioData(data))
 			.then((buffer) => {
-				if (narration === item) {
+				if (narration === item && !item.done) {
 					item.buffer = buffer;
 					syncVoice(state);
 				}
 			})
 			.catch(() => {
-				if (narration === item) item.done = true;
-			});
+				finishVoice(item);
+			}).finally(() => clearTimeout(timeout));
 		return;
 	}
 	const item = narration;
@@ -307,14 +309,23 @@ function syncVoice(s) {
 	item.source = source;
 	source.onended = () => {
 		item.source = null;
-		item.done = true;
+		finishVoice(item);
 	};
 	source.start(0, item.offset);
+}
+function finishVoice(item) {
+	if (narration !== item) return;
+	item.done = true;
+	if (item.reading) refreshVoice();
+}
+function refreshVoice() {
+	clearTimeout(polling);
+	void poll();
 }
 let lastPhase;
 function display(s, force = false) {
 	// Все изменения во время вопроса — только в таймере; не пересоздаём DOM каждую секунду.
-	const sig = JSON.stringify([s.phase, s.paused, s.index, s.players, s.round, s.history.length]);
+	const sig = JSON.stringify([s.phase, s.paused, s.index, s.reading, s.players, s.round, s.history.length]);
 	const finish = s.phase === 'finished' && lastPhase !== 'finished';
 	if (s.paused || s.phase === 'lobby' || s.phase !== lastPhase) silence();
 	if (s.phase === 'reveal' && lastPhase === 'question' && !s.paused) cue('reveal');
@@ -415,7 +426,8 @@ function display(s, force = false) {
 	} else if (s.question) {
 		const meta = el('div', '', 'meta');
 		meta.append(el('span', 'Вопрос ' + (s.index + 1) + ' из ' + s.total));
-		if (s.phase === 'question') {
+		if (s.reading) meta.append(el('span', 'Звучит вопрос…'));
+		else if (s.phase === 'question') {
 			timer = clock();
 			meta.append(timer);
 			updateClock();
@@ -459,13 +471,17 @@ function fitQuestion() {
 	if (stage.offsetHeight > window.innerHeight + 1) stage.classList.add('compact');
 }
 window.addEventListener('resize', fitQuestion);
+const screenId = Array.from(crypto.getRandomValues(new Uint8Array(12)), n => n.toString(16).padStart(2, '0')).join('');
 async function poll() {
 	const n = ++serial;
 	const controller = new AbortController();
 	const timeout = setTimeout(() => controller.abort(), 6000);
 	try {
 		const r = await fetch(path + '/state', {
-			headers: { Authorization: 'Bearer ' + key },
+			method: 'POST',
+			headers: { Authorization: 'Bearer ' + key, 'X-TV-Id': screenId,
+				'X-Voice': voiceEnabled && audio && audio.state === 'running' ? 'on' : 'off',
+				'X-Voice-Done': narration && narration.done ? narration.reading || '' : '' },
 			cache: 'no-store',
 			credentials: 'omit',
 			referrerPolicy: 'no-referrer',

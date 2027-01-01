@@ -18,6 +18,7 @@
 	let { view, remainingMs, onanswer, onpause, busy }: Props = $props();
 
 	const revealed = $derived(view.phase === 'reveal');
+	const reading = $derived(view.phase === 'question' && !view.paused && view.endsAt === null);
 	const isLast = $derived(view.index + 1 >= view.total);
 	const seconds = $derived(Math.ceil(remainingMs / 1000));
 	// Одна и та же полоса: на вопросе отсчитывает время ответа, после него — паузу до следующего
@@ -55,7 +56,9 @@
 			{#if view.you.isHost}
 				<PauseButton {onpause} {busy} />
 			{/if}
-			{#if revealed && view.presentation}
+			{#if reading}
+				<span>Звучит вопрос…</span>
+			{:else if revealed && view.presentation}
 				<span>Обсуждение ответов</span>
 			{:else if revealed}
 				<span aria-live="off">
@@ -86,7 +89,14 @@
 	{/if}
 
 	{#key view.index}
-		{#if view.you.moderatorOnly}
+		{#if reading}
+			{#each view.question?.options ?? [] as option, i}
+				<div class="rounded-xl border p-3">
+					<strong>{String.fromCharCode(65 + i)}</strong>
+					{option}
+				</div>
+			{/each}
+		{:else if view.you.moderatorOnly}
 			<p class="text-muted-foreground">
 				{revealed ? 'Ответы участников показаны на ТВ.' : 'Участники отвечают с телефонов.'}
 			</p>

@@ -18,7 +18,7 @@ export const GET: RequestHandler = async () => {
  <body><main><h1>Выберите викторину</h1><p>Откройте квиз кнопкой OK. Игроки подключатся по QR-коду.</p>
  ${items || '<p>Пока нет опубликованных викторин.</p>'}</main>
  <iframe title="Экран игры" allow="autoplay" hidden></iframe>
- <footer hidden><button id="action" disabled>Начать игру</button><button id="sound">Звук вкл.</button><button id="back">К выбору квиза</button></footer>
+ <footer hidden><button id="action" disabled>Начать игру</button><button id="sound">Эффекты вкл.</button><button id="voice">Голос вкл.</button><button id="back">К выбору квиза</button></footer>
  <aside role="status"></aside></body></html>`,
 		{
 			headers: {

@@ -19,7 +19,7 @@
 		if (!winners.some((p) => p.id === view.you.id)) return;
 		let disposed = false;
 		let stop: (() => void) | undefined;
-		const url = '/quiz-tv/fireworks.js';
+		const url = new URL('/quiz-tv/fireworks.js', window.location.origin).href;
 		void import(/* @vite-ignore */ url)
 			.then((module) => {
 				if (!disposed) stop = module.fireworks();
