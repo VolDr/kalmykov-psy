@@ -58,6 +58,18 @@ describe('parseQuizJson', () => {
 		]);
 	});
 
+	it('принимает до 32 написаний открытого ответа и отклоняет 33-е', () => {
+		const answers = Array.from({ length: 32 }, (_, index) => `Вариант ${index + 1}`);
+		const text = 'Как называется предмет?';
+		const accepted = parseQuizJson(JSON.stringify([{ type: 'text', text, answers }]));
+		expect(accepted.ok && accepted.questions).toEqual([{ type: 'text', text, answers }]);
+
+		const rejected = parseQuizJson(
+			JSON.stringify([{ type: 'text', text, answers: [...answers, 'Лишний вариант'] }])
+		);
+		expect(rejected).toEqual({ ok: false, error: 'Вопрос 1: написаний ответа не больше 32' });
+	});
+
 	it('отвергает вопрос с вводом без ответов', () => {
 		const res = parseQuizJson(JSON.stringify([{ type: 'text', text: 'Вопрос?', answers: [] }]));
 		expect(!res.ok && res.error).toContain('Вопрос 1');

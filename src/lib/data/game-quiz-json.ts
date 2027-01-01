@@ -9,7 +9,7 @@ import { MAX_TEXT_ANSWER, normalizeAnswer } from './game-answer-match';
 export const MAX_QUESTIONS = 50;
 export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 6;
-export const MAX_ANSWERS = 10;
+export const MAX_ANSWERS = 32;
 
 export interface ImportedMeta {
 	section?: string;
