@@ -1025,6 +1025,7 @@ export type GameQuestion =
 	  };
 
 export const gameQuizzes = pgTable('game_quizzes', {
+	section: text('section'),
 	id: bigserial('id', { mode: 'number' }).primaryKey(),
 	title: text('title').notNull(),
 	description: text('description'),

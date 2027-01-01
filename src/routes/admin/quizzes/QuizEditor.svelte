@@ -8,6 +8,7 @@
 
 	type QuizDraft = {
 		id: number | null;
+		section: string;
 		title: string;
 		description: string;
 		timeLimit: number;
@@ -31,6 +32,7 @@
 
 	const payload = $derived(
 		JSON.stringify({
+			section: draft.section,
 			title: draft.title,
 			description: draft.description,
 			timeLimit: Number(draft.timeLimit),
@@ -44,6 +46,7 @@
 			draft.questions.push(...questions);
 			return;
 		}
+		if (meta.section !== undefined) draft.section = meta.section;
 		if (meta.title !== undefined) draft.title = meta.title;
 		if (meta.description !== undefined) draft.description = meta.description;
 		if (meta.timeLimit !== undefined) draft.timeLimit = meta.timeLimit;
@@ -111,6 +114,9 @@
 	<input type="hidden" name="payload" value={payload} />
 
 	<div class="grid gap-4">
+		<label>Раздел
+			<input class="w-full rounded-md border-gray-300" maxlength="80" placeholder="Без раздела" bind:value={draft.section} />
+		</label>
 		<label class="block">
 			<span class="mb-1 block text-sm font-medium">Название</span>
 			<input

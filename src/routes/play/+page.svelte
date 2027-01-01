@@ -14,6 +14,9 @@
 		if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'вопроса';
 		return 'вопросов';
 	}
+	let section = $state('*');
+	const sections = $derived([...new Set(data.quizzes.map(q => q.section ?? ''))].sort());
+	const visible = $derived(data.quizzes.filter(q => section === '*' || (q.section ?? '') === section));
 </script>
 
 <svelte:head>
@@ -86,8 +89,16 @@
 				Пока нет опубликованных викторин.
 			</p>
 		{:else}
-			<ul class="space-y-3">
-				{#each data.quizzes as quiz (quiz.id)}
+			<label class="my-4 block">Раздел
+		<select class="rounded-md bg-white px-3 py-2 text-black" bind:value={section}>
+			<option value="*">Все разделы ({data.quizzes.length})</option>
+			{#each sections as item}
+				<option value={item}>{item || 'Без раздела'}</option>
+			{/each}
+		</select>
+	</label>
+	<ul class="space-y-3">
+				{#each visible as quiz (quiz.id)}
 					<li>
 						<button
 							type="submit"

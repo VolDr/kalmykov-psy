@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
+	import BatchImport from './BatchImport.svelte';
 	import QuizEditor from './QuizEditor.svelte';
 	import type { PageProps } from './$types';
 
@@ -14,6 +15,7 @@
 		if (isNew) {
 			return {
 				id: null,
+				section: section === '*' ? '' : section,
 				title: '',
 				description: '',
 				timeLimit: 20,
@@ -25,6 +27,7 @@
 		return quiz
 			? {
 					id: quiz.id,
+					section: quiz.section ?? '',
 					title: quiz.title,
 					description: quiz.description ?? '',
 					timeLimit: quiz.timeLimit,
@@ -33,6 +36,9 @@
 				}
 			: null;
 	});
+	let section = $state('*');
+	const sections = $derived([...new Set(data.quizzes.map(q => q.section ?? ''))].sort());
+	const visible = $derived(data.quizzes.filter(q => section === '*' || (q.section ?? '') === section));
 </script>
 
 <svelte:head>
@@ -55,15 +61,24 @@
 		(закрыта от поисковиков). Комнату создаёт тот, кто выбрал викторину, и делится ссылкой.
 	</p>
 
+	<BatchImport quizzes={data.quizzes} />
+	<label class="my-4 block">Раздел
+		<select class="rounded-md bg-white px-3 py-2 text-black" bind:value={section}>
+			<option value="*">Все разделы ({data.quizzes.length})</option>
+			{#each sections as item}
+				<option value={item}>{item || 'Без раздела'}</option>
+			{/each}
+		</select>
+	</label>
 	<ul class="divide-y rounded-lg border bg-white">
-		{#each data.quizzes as quiz (quiz.id)}
+		{#each visible as quiz (quiz.id)}
 			<li class="flex items-center gap-3 px-4 py-3">
 				<div class="flex-1">
 					<a href="/admin/quizzes?edit={quiz.id}" class="font-medium hover:underline">
 						{quiz.title}
 					</a>
 					<p class="text-sm text-gray-500">
-						{quiz.questions.length} вопр. · {quiz.published ? 'опубликована' : 'черновик'}
+						{quiz.section || 'Без раздела'} · {quiz.questions.length} вопр. · {quiz.published ? 'опубликована' : 'черновик'}
 					</p>
 				</div>
 				<form

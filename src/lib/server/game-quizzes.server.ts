@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../..';
 import * as schema from '../../db/schema';
@@ -6,6 +6,7 @@ import type { GameQuestion } from '../../db/schema';
 import { parseQuestions } from '#lib/data/game-quiz-json.js';
 
 const quizSchema = z.object({
+	section: z.string().trim().max(80).optional(),
 	title: z.string().trim().min(1, 'Укажите название').max(120),
 	description: z.string().trim().max(300).optional(),
 	timeLimit: z.number().int().min(5, 'Минимум 5 секунд').max(120, 'Максимум 120 секунд'),
@@ -40,6 +41,7 @@ export async function listPublishedQuizzes() {
 	const rows = await db
 		.select({
 			id: schema.gameQuizzes.id,
+			section: schema.gameQuizzes.section,
 			title: schema.gameQuizzes.title,
 			description: schema.gameQuizzes.description,
 			timeLimit: schema.gameQuizzes.timeLimit,
@@ -62,6 +64,7 @@ export async function getPublishedQuiz(id: number) {
 
 export async function saveQuiz(id: number | null, input: GameQuizInput) {
 	const values = {
+		section: input.section || null,
 		title: input.title,
 		description: input.description || null,
 		timeLimit: input.timeLimit,
@@ -80,6 +83,18 @@ export async function saveQuiz(id: number | null, input: GameQuizInput) {
 		.values(values)
 		.returning({ id: schema.gameQuizzes.id });
 	return created.id;
+}
+
+// Serialize imports so retries and concurrent batches cannot duplicate a title.
+export async function importQuiz(input: GameQuizInput) {
+	return db.transaction(async (tx) => {
+		await tx.execute(sql`select pg_advisory_xact_lock(8273142)`);
+		const [existing] = await tx.select({ id: schema.gameQuizzes.id })
+			.from(schema.gameQuizzes).where(eq(schema.gameQuizzes.title, input.title)).limit(1);
+		if (existing) return false;
+		await tx.insert(schema.gameQuizzes).values({ ...input, section: input.section || null });
+		return true;
+	});
 }
 
 export async function deleteQuiz(id: number) {

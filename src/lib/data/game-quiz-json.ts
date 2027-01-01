@@ -12,6 +12,7 @@ export const MAX_OPTIONS = 6;
 export const MAX_ANSWERS = 10;
 
 export interface ImportedMeta {
+	section?: string;
 	title?: string;
 	description?: string;
 	timeLimit?: number;
@@ -248,6 +249,7 @@ export function parseQuizJson(source: string): QuizJsonResult {
 		rawQuestions = data;
 	} else if (isRecord(data)) {
 		rawQuestions = data.questions;
+		if (typeof data.section === 'string') meta.section = data.section.trim();
 		if (typeof data.title === 'string') meta.title = data.title.trim();
 		if (typeof data.description === 'string') meta.description = data.description.trim();
 		if (typeof data.timeLimit === 'number') meta.timeLimit = data.timeLimit;
@@ -264,6 +266,7 @@ export function parseQuizJson(source: string): QuizJsonResult {
 }
 
 export function quizToJson(quiz: {
+	section?: string;
 	title: string;
 	description: string;
 	timeLimit: number;
@@ -272,6 +275,7 @@ export function quizToJson(quiz: {
 }): string {
 	return JSON.stringify(
 		{
+			section: quiz.section,
 			title: quiz.title,
 			description: quiz.description,
 			timeLimit: Number(quiz.timeLimit),

@@ -3,6 +3,9 @@
 	import type { PageProps } from './$types';
 	let { data, form }: PageProps = $props();
 	let pending = $state<number | null>(null);
+	let section = $state('*');
+	const sections = $derived([...new Set(data.quizzes.map(q => q.section ?? ''))].sort());
+	const visible = $derived(data.quizzes.filter(q => section === '*' || (q.section ?? '') === section));
 </script>
 
 <svelte:head>
@@ -17,7 +20,15 @@
 			вопросы.
 		</p>
 		{#if form?.error}<p role="alert">{form.error}</p>{/if}
-		<form
+		<label class="my-4 block">Раздел
+		<select class="rounded-md bg-white px-3 py-2 text-black" bind:value={section}>
+			<option value="*">Все разделы ({data.quizzes.length})</option>
+			{#each sections as item}
+				<option value={item}>{item || 'Без раздела'}</option>
+			{/each}
+		</select>
+	</label>
+	<form
 			method="POST"
 			action="?/create"
 			use:enhance={({ formData }) => {
@@ -31,7 +42,7 @@
 				};
 			}}
 		>
-			{#each data.quizzes as quiz (quiz.id)}
+			{#each visible as quiz (quiz.id)}
 				<button name="quizId" value={quiz.id} disabled={pending !== null}>
 					<strong>{quiz.title}</strong>
 					{#if quiz.description}<span>{quiz.description}</span>{/if}
