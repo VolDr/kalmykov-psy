@@ -16,9 +16,10 @@
 	let frame: HTMLIFrameElement;
 	let loaded = $state(false);
 	let sound = $state(true);
+	let voice = $state(true);
 	const url = $derived(`/play/${view.code}/tv#${view.you.screenKey}`);
 	function syncSound() {
-		frame?.contentWindow?.dispatchEvent(new CustomEvent('quiz-sound', { detail: sound }));
+		frame?.contentWindow?.dispatchEvent(new CustomEvent('quiz-sound', { detail: { effects: sound, voice } }));
 	}
 	function start() {
 		syncSound();
@@ -69,7 +70,16 @@
 				syncSound();
 			}}
 		>
-			Звук {sound ? 'вкл.' : 'выкл.'}
+			Эффекты {sound ? 'вкл.' : 'выкл.'}
+		</button>
+		<button
+			aria-pressed={voice}
+			onclick={() => {
+				voice = !voice;
+				syncSound();
+			}}
+		>
+			Голос {voice ? 'вкл.' : 'выкл.'}
 		</button>
 		<button
 			onclick={() =>
@@ -105,14 +115,15 @@
 		display: flex;
 		justify-content: center;
 		align-items: center;
-		gap: 0.65em;
-		padding: 0.6em;
+		padding: 0.45em;
 		flex-wrap: wrap;
+		font-size: 1.3vw;
 		font-size: clamp(14px, 1.3vw, 26px);
 		border-top: 1px solid #252525;
 	}
 	button,
 	a {
+		margin: 0.15em 0.32em;
 		cursor: pointer;
 		background: #18181c;
 		border-radius: 2em;
