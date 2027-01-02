@@ -5,7 +5,14 @@
 	let pending = $state<number | null>(null);
 	let section = $state('*');
 	const sections = $derived([...new Set(data.quizzes.map(q => q.section ?? ''))].sort());
-	const visible = $derived(data.quizzes.filter(q => section === '*' || (q.section ?? '') === section));
+	const groups = $derived(
+		sections
+			.filter(name => section === '*' || section === name)
+			.map(name => ({
+				name,
+				quizzes: data.quizzes.filter(q => (q.section ?? '') === name)
+			}))
+	);
 </script>
 
 <svelte:head>
@@ -42,16 +49,19 @@
 				};
 			}}
 		>
-			{#each visible as quiz (quiz.id)}
-				<button name="quizId" value={quiz.id} disabled={pending !== null}>
-					<strong>{quiz.title}</strong>
-					{#if quiz.description}<span>{quiz.description}</span>{/if}
-					<small>
-						{pending === quiz.id
-							? 'Открываем комнату…'
-							: `Вопросов — ${quiz.questionCount} · ${quiz.timeLimit} сек. на ответ`}
-					</small>
-				</button>
+			{#each groups as group (group.name)}
+				<h2>{group.name || 'Без раздела'}</h2>
+				{#each group.quizzes as quiz (quiz.id)}
+					<button name="quizId" value={quiz.id} disabled={pending !== null}>
+						<strong>{quiz.title}</strong>
+						{#if quiz.description}<span>{quiz.description}</span>{/if}
+						<small>
+							{pending === quiz.id
+								? 'Открываем комнату…'
+								: `Вопросов — ${quiz.questionCount} · ${quiz.timeLimit} сек. на ответ`}
+						</small>
+					</button>
+				{/each}
 			{:else}<p>Пока нет опубликованных викторин.</p>{/each}
 		</form>
 	</section>
@@ -91,6 +101,14 @@
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 19em), 1fr));
 		gap: 1em;
 		margin-top: 2em;
+	}
+	h2 {
+		grid-column: 1 / -1;
+		font-size: 1.4em;
+		font-weight: 700;
+	}
+	h2:not(:first-child) {
+		margin-top: 0.65em;
 	}
 	button {
 		display: flex;
