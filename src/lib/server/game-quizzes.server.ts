@@ -100,3 +100,26 @@ export async function importQuiz(input: GameQuizInput) {
 export async function deleteQuiz(id: number) {
 	await db.delete(schema.gameQuizzes).where(eq(schema.gameQuizzes.id, id));
 }
+
+export async function attachQuizAudio(input: {
+	id: number;
+	title: string;
+	changes: { index: number; text: string; previous: string | null; audio: string }[];
+}) {
+	return db.transaction(async (tx) => {
+		const table = schema.gameQuizzes;
+		const [quiz] = await tx.select().from(table).where(eq(table.id, input.id)).for('update');
+		if (!quiz || quiz.title !== input.title) return false;
+		const questions = quiz.questions.slice();
+		for (const change of input.changes) {
+			const q = questions[change.index];
+			if (!q || q.text !== change.text || (q.audio ?? null) !== change.previous) return false;
+			questions[change.index] = { ...q, audio: change.audio };
+		}
+		await tx
+			.update(table)
+			.set({ questions, updatedAt: new Date().toISOString() })
+			.where(eq(table.id, input.id));
+		return true;
+	});
+}

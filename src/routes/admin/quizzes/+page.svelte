@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import BatchImport from './BatchImport.svelte';
+	import AudioImport from './AudioImport.svelte';
 	import QuizEditor from './QuizEditor.svelte';
 	import type { PageProps } from './$types';
 
@@ -62,6 +63,7 @@
 	</p>
 
 	<BatchImport quizzes={data.quizzes} />
+	<AudioImport quizzes={data.quizzes} />
 	<label class="my-4 block">Раздел
 		<select class="rounded-md bg-white px-3 py-2 text-black" bind:value={section}>
 			<option value="*">Все разделы ({data.quizzes.length})</option>

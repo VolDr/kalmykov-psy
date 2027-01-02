@@ -8,7 +8,7 @@ const crcTable = Array.from({ length: 256 }, (_, n) => {
 });
 
 // ZIP32 only. Read central directory sizes (also works with data descriptors).
-export function openZip(bytes: Uint8Array<ArrayBuffer>) {
+export function openZip(bytes: Uint8Array<ArrayBuffer>, maxBytes = 150 * MB) {
 	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
 	const u16 = (i: number) => view.getUint16(i, true);
 	const u32 = (i: number) => view.getUint32(i, true);
@@ -26,7 +26,7 @@ export function openZip(bytes: Uint8Array<ArrayBuffer>) {
 		const name = decoder.decode(bytes.subarray(p + 46, p + 46 + u16(p + 28)));
 		p += 46 + u16(p + 28) + u16(p + 30) + u16(p + 32);
 		total += size;
-		if (total > 150 * MB || files.has(name) || p > end) throw Error('Слишком большой ZIP или повтор имени');
+		if (total > maxBytes || files.has(name) || p > end) throw Error('Слишком большой ZIP или повтор имени');
 		files.set(name, async limit => {
 			const start = local + 30 + u16(local + 26) + u16(local + 28);
 			if (size > limit || start + packed > u32(end + 16) || u32(local) !== 0x04034b50)
